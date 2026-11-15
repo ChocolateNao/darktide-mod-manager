@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ChocolateNao/darktide-mod-manager/internal/di"
+	"github.com/ChocolateNao/darktide-mod-manager/pkg/api"
 	appErrors "github.com/ChocolateNao/darktide-mod-manager/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
@@ -630,11 +631,11 @@ func TestNewRootCommandHasTheWholeTree(t *testing.T) {
 
 	assert.Equal(
 		t,
-		Version,
+		api.Version,
 		root.Version,
 		"the root reports version %q, want %q",
 		root.Version,
-		Version,
+		api.Version,
 	)
 }
 

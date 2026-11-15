@@ -500,6 +500,7 @@ const messages = {
   "settings.save": "Save",
   "settings.saved": "Settings saved.",
   "settings.restartRequired": "Takes effect after a restart.",
+  "settings.version": "Version",
   "settings.theme": "Theme",
   "settings.theme.light": "Light",
   "settings.theme.dark": "Dark",

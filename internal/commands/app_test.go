@@ -229,3 +229,12 @@ func equalStrings(a, b []string) bool {
 
 // keep strings imported for the helpers above without an unused-import risk.
 var _ = strings.TrimSpace
+
+func TestVersionComesFromTheApiPackage(t *testing.T) {
+	assert.Equal(
+		t,
+		api.Version,
+		New(Deps{}).Version(),
+		"the GUI must report the version the CLI and the api package report",
+	)
+}

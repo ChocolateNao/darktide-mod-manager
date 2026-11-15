@@ -46,6 +46,15 @@ export function useConfigQuery() {
   return query;
 }
 
+/** The build version, read once: it cannot change while the app runs. */
+export function useAppVersionQuery() {
+  return useQuery({
+    queryKey: queryKeys.appVersion(),
+    queryFn: api.appVersion,
+    ...NO_REFETCH,
+  });
+}
+
 export function useConfigPathQuery() {
   const query = useQuery({
     queryKey: queryKeys.configPath(),

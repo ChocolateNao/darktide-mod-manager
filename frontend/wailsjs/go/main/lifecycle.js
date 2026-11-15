@@ -37,3 +37,7 @@ export function SupportsHookType(arg1) {
 export function ValidateHookScript(arg1, arg2) {
   return window['go']['main']['lifecycle']['ValidateHookScript'](arg1, arg2);
 }
+
+export function Version() {
+  return window['go']['main']['lifecycle']['Version']();
+}

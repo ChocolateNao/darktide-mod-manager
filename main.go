@@ -129,6 +129,8 @@ type lifecycle struct {
 	app *commands.App
 }
 
+func (l *lifecycle) Version() string { return l.app.Version() }
+
 // EventTypes lists the event names the frontend may subscribe to.
 func (l *lifecycle) EventTypes() []string { return l.app.EventTypes() }
 

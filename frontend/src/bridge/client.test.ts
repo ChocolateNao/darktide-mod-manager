@@ -97,6 +97,7 @@ vi.mock("wailsjs/go/main/lifecycle", () => ({
     stubFor("Lifecycle", "SupportsHookType")(...rest),
   ValidateHookScript: (...rest: unknown[]) =>
     stubFor("Lifecycle", "ValidateHookScript")(...rest),
+  Version: (...rest: unknown[]) => stubFor("Lifecycle", "Version")(...rest),
 }));
 vi.mock("wailsjs/go/commands/LogCommands", () => ({
   ClearLogs: (...rest: unknown[]) =>
@@ -368,6 +369,7 @@ const wrappers: Record<string, [string, string, unknown[]]> = {
   validateHookScript: ["Lifecycle", "ValidateHookScript", [{}, {}]],
   cancelAll: ["Lifecycle", "CancelAll", []],
   stopped: ["Lifecycle", "Stopped", []],
+  appVersion: ["Lifecycle", "Version", []],
 };
 
 describe("bridge client", () => {

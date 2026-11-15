@@ -651,6 +651,13 @@ export const stopped = () =>
     (raw) => z.boolean().parse(raw)
   );
 
+/** The running build's version, the same string `dmm version` prints. */
+export const appVersion = () =>
+  invoke(
+    () => Lifecycle.Version(),
+    (raw) => z.string().parse(raw)
+  );
+
 const ignoreVoid = (raw: unknown) => z.null().parse(raw ?? null);
 
 const modHooksWire = (raw: unknown) => modHooksWireSchema.parse(raw);

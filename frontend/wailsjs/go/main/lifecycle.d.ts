@@ -19,3 +19,5 @@ export function Stopped():Promise<boolean>;
 export function SupportsHookType(arg1:string):Promise<boolean>;
 
 export function ValidateHookScript(arg1:domain.HookScript,arg2:domain.Mod):Promise<void>;
+
+export function Version():Promise<string>;

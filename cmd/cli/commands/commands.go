@@ -20,10 +20,6 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// Version is the build stamp reported by `dmm version`; it is a variable so the
-// release build can set it with -ldflags.
-var Version = "dev"
-
 // Exit codes; three, so a caller can branch without reading the source.
 const (
 	// ExitOK is a command that did what it was asked.
@@ -249,7 +245,7 @@ func newCommand(env Env) (*cobra.Command, *session) {
 	root.SetErr(env.Err)
 	root.SetIn(env.In)
 	root.SetVersionTemplate("{{.Version}}\n")
-	root.Version = Version
+	root.Version = api.Version
 
 	flags := root.PersistentFlags()
 	flags.StringVar(
@@ -367,11 +363,11 @@ func newVersionCommand(s *session) *cobra.Command {
 			if s.opts.asJSON {
 				return writeJSON(s.env.Out, map[string]string{
 					"name":    rootCommandName,
-					"version": Version,
+					"version": api.Version,
 				})
 			}
 
-			_, err := fmt.Fprintf(s.env.Out, "%s %s\n", rootCommandName, Version)
+			_, err := fmt.Fprintf(s.env.Out, "%s %s\n", rootCommandName, api.Version)
 
 			return err
 		},

@@ -107,6 +107,10 @@ func (a *App) Timeout() int64 {
 	return a.base.Timeout().Milliseconds()
 }
 
+func (a *App) Version() string {
+	return api.Version
+}
+
 // EventTypes lists every event the manager publishes, so a frontend can bind to
 // them by name without repeating the list.
 func (a *App) EventTypes() []string {

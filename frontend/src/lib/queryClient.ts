@@ -63,6 +63,7 @@ export const NO_REFETCH = { refetchInterval: false } as const;
 
 export const queryKeys = {
   config: () => ["config"] as const,
+  appVersion: () => ["app-version"] as const,
   configPath: () => ["config-path"] as const,
   defaultPaths: () => ["config", "default-paths"] as const,
   games: () => ["games"] as const,
