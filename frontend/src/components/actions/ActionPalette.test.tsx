@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -112,9 +112,19 @@ async function runValidate(user: UserEvent): Promise<void> {
   );
 }
 
+/** Store flags drive both surfaces, so a test that skips the pointer event has to
+ * wrap the write the same way an event would. */
+function openPalette(): void {
+  act(() => useUiStore.getState().setPaletteOpen(true));
+}
+
+function openAction(action: GameAction): void {
+  act(() => useActionsStore.getState().open({ action, presetArgs: {} }));
+}
+
 async function pick(action: GameAction): Promise<void> {
   const user = userEvent.setup();
-  useUiStore.getState().setPaletteOpen(true);
+  openPalette();
   renderActions();
 
   await user.click(await screen.findByText(action.displayName));
@@ -135,14 +145,14 @@ describe("action surfaces", () => {
 
   it("names the scope and counts the actions instead of opening bare", async () => {
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     const dialog = await screen.findByRole("dialog", {
       name: /game actions/i,
     });
-    expect(within(dialog).getAllByText(/actions for darktide/i)).toHaveLength(
-      2
-    );
+    expect(
+      await within(dialog).findAllByText(/actions for darktide/i)
+    ).toHaveLength(2);
     expect(dialog.querySelector('[data-slot="badge"]')?.textContent).toBe("2");
     expect(screen.getByRole("button", { name: /close/i })).toBeInTheDocument();
   });
@@ -150,7 +160,7 @@ describe("action surfaces", () => {
   it("closes the palette when an action is picked", async () => {
     const user = userEvent.setup();
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     await user.click(await screen.findByText(loadOrder.displayName));
 
@@ -161,7 +171,7 @@ describe("action surfaces", () => {
   it("keeps the picked action for the dialog", async () => {
     const user = userEvent.setup();
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     await user.click(await screen.findByText(verbose.displayName));
 
@@ -176,7 +186,7 @@ describe("action surfaces", () => {
   it("narrows the list to what the typed word appears in", async () => {
     const user = userEvent.setup();
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     await user.type(
       await screen.findByPlaceholderText(/type an action/i),
@@ -194,7 +204,7 @@ describe("action surfaces", () => {
   it("says so when nothing matches what was typed", async () => {
     const user = userEvent.setup();
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     await user.type(
       await screen.findByPlaceholderText(/type an action/i),
@@ -207,7 +217,7 @@ describe("action surfaces", () => {
   it("says the catalogue is empty only when it really is", async () => {
     vi.mocked(api.listAvailableActions).mockResolvedValue([]);
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     expect(await screen.findByText(/declares no actions/i)).toBeInTheDocument();
   });
@@ -215,7 +225,7 @@ describe("action surfaces", () => {
   it("offers a retry when the catalogue could not be read", async () => {
     vi.mocked(api.listAvailableActions).mockRejectedValue(new Error("nope"));
     renderActions();
-    useUiStore.getState().setPaletteOpen(true);
+    openPalette();
 
     const retry = await screen.findByRole("button", { name: /retry/i });
     await userEvent.setup().click(retry);
@@ -234,7 +244,7 @@ describe("action surfaces", () => {
   it("runs the action it was opened with", async () => {
     const user = userEvent.setup();
     renderActions();
-    useActionsStore.getState().open({ action: loadOrder, presetArgs: {} });
+    openAction(loadOrder);
 
     const dialog = await screen.findByRole("dialog");
     await user.click(
@@ -256,7 +266,7 @@ describe("action surfaces", () => {
     );
 
     renderActions();
-    useActionsStore.getState().open({ action: loadOrder, presetArgs: {} });
+    openAction(loadOrder);
 
     const run = within(await screen.findByRole("dialog")).getByRole("button", {
       name: /run validate load order/i,
@@ -276,7 +286,7 @@ describe("action surfaces", () => {
       })
     ).toHaveTextContent(/run validate load order/i);
 
-    release(result());
+    await act(async () => release(result()));
   });
 
   it("shows a failed run instead of swallowing it", async () => {
@@ -284,7 +294,7 @@ describe("action surfaces", () => {
     vi.mocked(api.executeGameAction).mockRejectedValue(new Error("boom"));
 
     renderActions();
-    useActionsStore.getState().open({ action: loadOrder, presetArgs: {} });
+    openAction(loadOrder);
 
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
@@ -301,7 +311,7 @@ describe("action surfaces", () => {
   it("replaces the form with the result and two real controls", async () => {
     const user = userEvent.setup();
     renderActions();
-    useActionsStore.getState().open({ action: loadOrder, presetArgs: {} });
+    openAction(loadOrder);
 
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
@@ -330,7 +340,7 @@ describe("action surfaces", () => {
   it("closes on request from the footer", async () => {
     const user = userEvent.setup();
     renderActions();
-    useActionsStore.getState().open({ action: loadOrder, presetArgs: {} });
+    openAction(loadOrder);
 
     await runValidate(user);
     expect(await screen.findByText("3 entries")).toBeInTheDocument();

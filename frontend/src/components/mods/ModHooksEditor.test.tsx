@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -208,13 +208,15 @@ describe("ModHooksEditor", () => {
     await openEditor();
 
     await user.click(screen.getByRole("button", { name: /run now/i }));
-    useActivityStore.getState().appendHookConsole({
-      kind: "output",
-      modId: "alpha",
-      phase: "pre_install",
-      type: "lua",
-      lines: ["hello from lua"],
-    });
+    act(() =>
+      useActivityStore.getState().appendHookConsole({
+        kind: "output",
+        modId: "alpha",
+        phase: "pre_install",
+        type: "lua",
+        lines: ["hello from lua"],
+      })
+    );
 
     expect(await screen.findByText("hello from lua")).toBeInTheDocument();
   });
@@ -264,6 +266,6 @@ describe("ModHooksEditor", () => {
     await waitFor(() => expect(button).toBeDisabled());
     expect(button).toHaveTextContent(t("hooks.run"));
 
-    release();
+    await act(async () => release());
   });
 });

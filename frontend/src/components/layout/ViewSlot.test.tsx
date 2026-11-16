@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as BridgeClient from "@/bridge/client";
@@ -69,7 +69,7 @@ describe("ViewSlot overlays", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    useActionsStore.getState().open({ action, presetArgs: {} });
+    act(() => useActionsStore.getState().open({ action, presetArgs: {} }));
 
     expect(await screen.findByRole("dialog")).toHaveTextContent(
       action.displayName
@@ -78,10 +78,10 @@ describe("ViewSlot overlays", () => {
 
   it("closes the run dialog when its request goes away", async () => {
     renderSlot();
-    useActionsStore.getState().open({ action, presetArgs: {} });
+    act(() => useActionsStore.getState().open({ action, presetArgs: {} }));
     await screen.findByRole("dialog");
 
-    useActionsStore.getState().close();
+    act(() => useActionsStore.getState().close());
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

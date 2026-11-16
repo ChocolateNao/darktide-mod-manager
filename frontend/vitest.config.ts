@@ -18,6 +18,8 @@ export default defineConfig({
     },
   },
   test: {
+    // The vm pool builds jsdom once per worker.
+    pool: "vmThreads",
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
