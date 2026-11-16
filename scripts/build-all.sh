@@ -9,6 +9,10 @@ echo "================================"
 echo "Building for Windows (amd64)..."
 wails build -platform windows/amd64 -clean
 
+# Build for Windows ARM64
+echo "Building for Windows (arm64)..."
+wails build -platform windows/arm64 -clean
+
 # Build for Linux AMD64
 echo "Building for Linux (amd64)..."
 wails build -platform linux/amd64
