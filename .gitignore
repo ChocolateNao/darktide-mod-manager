@@ -10,4 +10,5 @@ build/windows/installer/tmp
 
 **/*.md
 !README.md
+!CHANGELOG.md
 Test*

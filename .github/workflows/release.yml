@@ -1,0 +1,165 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: extractions/setup-just@v4
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: just check-frontend
+
+      # The root package embeds frontend/dist, which is not committed.
+      - run: just check-backend
+
+  cli:
+    needs: [check]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - os: linux
+            arch: amd64
+          - os: linux
+            arch: arm64
+          - os: darwin
+            arch: amd64
+          - os: darwin
+            arch: arm64
+          - os: windows
+            arch: amd64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: extractions/setup-just@v4
+
+      - run: just cli-bin "${{ github.ref_name }}" ${{ matrix.os }} ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  macos:
+    needs: [check]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: extractions/setup-just@v4
+
+      - run: just install-wails
+
+      - run: just dmg "${{ github.ref_name }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gui-macos
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    needs: [check]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: extractions/setup-just@v3
+
+      - run: choco install nsis --yes --no-progress
+
+      - run: echo "C:\Program Files (x86)\NSIS" >> "$GITHUB_PATH"
+        shell: bash
+
+      - run: just install-wails
+
+      - run: just win-installer "${{ github.ref_name }}"
+        shell: bash
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gui-windows
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [cli, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # full history so the changelog can diff against the previous tag
+          fetch-depth: 0
+
+      - uses: extractions/setup-just@v3
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - run: just changelog "${{ github.ref_name }}"
+
+      - run: just checksums
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: dist/CHANGELOG.md
+          generate_release_notes: false
+          files: dist/*

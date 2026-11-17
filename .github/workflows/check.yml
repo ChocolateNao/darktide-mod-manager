@@ -2,6 +2,7 @@ name: Check
 
 on:
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:
@@ -10,9 +11,6 @@ permissions:
 jobs:
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v7
 
@@ -26,10 +24,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
-      - run: pnpm ci
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm build
+      - uses: extractions/setup-just@v4
+
+      - run: just check-frontend
 
   backend:
     runs-on: ubuntu-latest
@@ -41,6 +38,6 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # The root package embeds frontend/dist, which is not committed.
-      - run: go vet ./internal/... ./pkg/... ./cmd/...
-      - run: go test ./internal/... ./pkg/... ./cmd/...
+      - uses: extractions/setup-just@v4
+
+      - run: just check-backend
