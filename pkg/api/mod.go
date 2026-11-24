@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"sort"
+	"strings"
 
 	"github.com/ChocolateNao/darktide-mod-manager/internal/services"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/domain"
@@ -48,7 +50,27 @@ const (
 	ResolutionUninstallModA ConflictResolution = services.ResolutionUninstallModA
 	// ResolutionUninstallModB uninstalls the second.
 	ResolutionUninstallModB ConflictResolution = services.ResolutionUninstallModB
+	// ResolutionReorder moves a load-order report's dependency before the mod
+	// that needs it.
+	ResolutionReorder ConflictResolution = services.ResolutionReorder
 )
+
+// ConflictResolutionList lists the accepted resolutions for help text and errors.
+// Both frontends print it, so it lives here where the values are re-exported.
+func ConflictResolutionList() string {
+	names := []string{
+		ResolutionKeepBoth.String(),
+		ResolutionReorder.String(),
+		ResolutionDisableModA.String(),
+		ResolutionDisableModB.String(),
+		ResolutionUninstallModA.String(),
+		ResolutionUninstallModB.String(),
+	}
+
+	sort.Strings(names)
+
+	return strings.Join(names, ", ")
+}
 
 // ParseConflictResolution turns the textual form of a resolution back into the value,
 // reporting false for anything it does not recognise — including the zero value.

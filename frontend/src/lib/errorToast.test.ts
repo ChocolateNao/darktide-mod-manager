@@ -20,6 +20,7 @@ describe("notifyFailure", () => {
     const action = options?.action as Action | undefined;
 
     expect(options?.description).toBe("AUTH_FAILED: refused:");
+    expect(options?.className).toBe("toast-stack-actions");
     expect(action?.label).toBe("Details");
 
     action?.onClick({} as never);

@@ -810,6 +810,7 @@ export namespace domain {
 	    mod_a?: Mod;
 	    mod_b?: Mod;
 	    dependency_id?: string;
+	    dependency_url?: string;
 	    details: string;
 	    severity: string;
 	    recommendation: string;
@@ -825,6 +826,7 @@ export namespace domain {
 	        this.mod_a = this.convertValues(source["mod_a"], Mod);
 	        this.mod_b = this.convertValues(source["mod_b"], Mod);
 	        this.dependency_id = source["dependency_id"];
+	        this.dependency_url = source["dependency_url"];
 	        this.details = source["details"];
 	        this.severity = source["severity"];
 	        this.recommendation = source["recommendation"];

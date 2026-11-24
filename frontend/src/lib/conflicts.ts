@@ -40,7 +40,6 @@ const resolve = (how: ConflictResolution): ConflictAction => ({
 
 function resolveBoth(): ConflictAction[] {
   return [
-    resolve("keep-both"),
     resolve("disable-mod-a"),
     resolve("disable-mod-b"),
     resolve("uninstall-mod-a"),
@@ -48,8 +47,51 @@ function resolveBoth(): ConflictAction[] {
   ];
 }
 
+/** True when moving mod-b ahead of mod-a settles a bad ordering, not a cycle. */
+function canReorder(report: ConflictReport, mods: Mod[]): boolean {
+  const { modA, modB } = report;
+
+  if (
+    !modA ||
+    !modB ||
+    !modA.dependencies.some((dep) => dep.trim() === modB.id)
+  ) {
+    return false;
+  }
+
+  // A dependency that leads back to the dependent is a cycle; moving either
+  // side only reverses it.
+  return !dependsOn(mods.length > 0 ? mods : [modA, modB], modB.id, modA.id);
+}
+
+function dependsOn(mods: Mod[], from: string, target: string): boolean {
+  const byId = new Map(mods.map((mod) => [mod.id, mod]));
+  const seen = new Set<string>();
+  const queue = [from];
+
+  while (queue.length > 0) {
+    const id = queue.shift();
+    if (id === undefined) break;
+
+    if (seen.has(id)) continue;
+
+    seen.add(id);
+
+    for (const dep of byId.get(id)?.dependencies ?? []) {
+      const trimmed = dep.trim();
+      if (trimmed === target) return true;
+      if (!seen.has(trimmed)) queue.push(trimmed);
+    }
+  }
+
+  return false;
+}
+
 /** The actions that make sense for a report's type, in display order. */
-export function actionsFor(report: ConflictReport): ConflictAction[] {
+export function actionsFor(
+  report: ConflictReport,
+  mods: Mod[] = []
+): ConflictAction[] {
   const sides = conflictSides(report);
   const { type, modA, modB } = report;
 
@@ -57,11 +99,7 @@ export function actionsFor(report: ConflictReport): ConflictAction[] {
     case "file_overlap":
       return sides.both
         ? resolveBoth()
-        : [
-            resolve("keep-both"),
-            resolve("disable-mod-a"),
-            resolve("uninstall-mod-a"),
-          ];
+        : [resolve("disable-mod-a"), resolve("uninstall-mod-a")];
 
     case "duplicate_id":
       // A shared payload folder can only be fixed by removing one side; disabling
@@ -90,11 +128,10 @@ export function actionsFor(report: ConflictReport): ConflictAction[] {
       actions.push(
         resolve(dependentIsA ? "uninstall-mod-a" : "uninstall-mod-b")
       );
-      actions.push(resolve("keep-both"));
       return actions;
     }
 
-    case "load_order":
+    case "load_order": {
       if (!modB) {
         // Missing dependency: install it, or drop the mod that needs it.
         const actions: ConflictAction[] = [];
@@ -105,32 +142,25 @@ export function actionsFor(report: ConflictReport): ConflictAction[] {
             modId: report.dependencyId,
           });
         }
-        actions.push(resolve("disable-mod-a"));
         actions.push(resolve("uninstall-mod-a"));
         return actions;
       }
       if (!modB.enabled) {
         // Installed but disabled: turning it back on resolves the conflict.
-        return [
-          { kind: "enable", modId: modB.id },
-          resolve("disable-mod-a"),
-          resolve("keep-both"),
-        ];
+        return [{ kind: "enable", modId: modB.id }, resolve("disable-mod-a")];
       }
-      // A cycle or a bad ordering: accept it or disable one side.
-      return [
-        resolve("keep-both"),
-        resolve("disable-mod-a"),
-        resolve("disable-mod-b"),
-      ];
+
+      // Reordering cannot break a cycle, and a missing dependency never
+      // reaches this branch.
+      const actions: ConflictAction[] = [];
+      if (canReorder(report, mods)) actions.push(resolve("reorder"));
+      actions.push(resolve("disable-mod-a"), resolve("disable-mod-b"));
+      return actions;
+    }
 
     default:
       return sides.both
         ? resolveBoth()
-        : [
-            resolve("keep-both"),
-            resolve("disable-mod-a"),
-            resolve("uninstall-mod-a"),
-          ];
+        : [resolve("disable-mod-a"), resolve("uninstall-mod-a")];
   }
 }

@@ -35,6 +35,13 @@ func (m ModInstallMode) String() string { return string(m) }
 // manifest. The one closest to the mod root is read; the rest are ignored.
 const IssueMultipleManifests = "multiple_manifests"
 
+// SourceData keys a source fills with a dependency's name and page. Kept on the
+// installed mod so a missing requirement can be named without another lookup.
+const (
+	SourceDataDependencyNames = "dependency_names"
+	SourceDataDependencyURLs  = "dependency_urls"
+)
+
 // Mod is an installed mod as tracked by the manager. Where it came from
 // (SourceID, SourceData) is kept apart from where it lives (LocalPath) so the same
 // struct can describe both a remote listing and an installed mod.
@@ -265,7 +272,10 @@ type ConflictReport struct {
 	ModB *Mod         `json:"mod_b,omitempty"`
 	// DependencyID names the missing dependency when there is no second mod to
 	// point at, so the UI can offer to install it.
-	DependencyID   string           `json:"dependency_id,omitempty"`
+	DependencyID string `json:"dependency_id,omitempty"`
+	// DependencyURL is the missing dependency's page, used when it cannot be
+	// downloaded directly.
+	DependencyURL  string           `json:"dependency_url,omitempty"`
 	Details        string           `json:"details"`
 	Severity       ConflictSeverity `json:"severity"`
 	Recommendation string           `json:"recommendation"`

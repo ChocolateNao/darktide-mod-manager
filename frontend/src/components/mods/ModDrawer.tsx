@@ -38,7 +38,7 @@ import {
   useSourceLinksQuery,
 } from "@/hooks/queries";
 import { notifyFailure } from "@/lib/errorToast";
-import { formatBytes, formatDateTime, formatNumber } from "@/lib/format";
+import { formatBytes, formatDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { resolveLoadOrder } from "@/lib/loadOrder";
 import { modFamily } from "@/lib/modLink";
@@ -89,11 +89,6 @@ function textField(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function numberField(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 const STATUS_LABELS: Record<string, string> = {
   published: "mods.status.published",
   not_published: "mods.status.notPublished",
@@ -128,7 +123,6 @@ function DetailsTab({ mod }: DetailsTabProps) {
     [mods, loadOrder]
   );
 
-  const stats = recordField(mod.sourceData.stats);
   const uploader = recordField(mod.sourceData.uploader);
   const category = recordField(mod.sourceData.mod_category);
   const adultContent = mod.sourceData.adult_content;
@@ -141,12 +135,9 @@ function DetailsTab({ mod }: DetailsTabProps) {
         .filter(Boolean)
         .join(", ")
     : "";
-  const downloads = numberField(stats?.downloads);
-  const uniqueDownloads = numberField(stats?.unique_downloads);
-  const views = numberField(stats?.views);
-  const endorsements = numberField(stats?.endorsements);
   const uploaderName = textField(uploader?.name);
   const categoryName = textField(category?.name);
+  const dependencyNames = recordField(mod.sourceData.dependency_names);
 
   return (
     <ScrollArea className="h-full pr-3">
@@ -176,27 +167,6 @@ function DetailsTab({ mod }: DetailsTabProps) {
         ) : null}
         {uploaderName ? (
           <Field label={t("mods.field.uploader")} value={uploaderName} />
-        ) : null}
-        {downloads !== null ? (
-          <Field
-            label={t("mods.field.downloads")}
-            value={formatNumber(downloads)}
-          />
-        ) : null}
-        {uniqueDownloads !== null ? (
-          <Field
-            label={t("mods.field.uniqueDownloads")}
-            value={formatNumber(uniqueDownloads)}
-          />
-        ) : null}
-        {views !== null ? (
-          <Field label={t("mods.field.views")} value={formatNumber(views)} />
-        ) : null}
-        {endorsements !== null ? (
-          <Field
-            label={t("mods.field.endorsements")}
-            value={formatNumber(endorsements)}
-          />
         ) : null}
         {nexusTags ? (
           <Field label={t("mods.field.tags")} value={nexusTags} />
@@ -251,7 +221,9 @@ function DetailsTab({ mod }: DetailsTabProps) {
                       ? t("mods.requirementInstalled")
                       : t("mods.requirementMissing")}
                   </Badge>
-                  <code className="min-w-0 flex-1 truncate text-xs">{dep}</code>
+                  <code className="min-w-0 flex-1 truncate text-xs">
+                    {textField(dependencyNames?.[dep]) || dep}
+                  </code>
                   {!present && mod.sourceId ? (
                     <Button
                       size="sm"

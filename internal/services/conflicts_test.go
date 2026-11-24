@@ -553,6 +553,35 @@ func TestDetectConflictsMissingDependencyHasNoModB(t *testing.T) {
 	)
 }
 
+func TestDetectConflictsNamesAMissingDependencyFromSourceData(t *testing.T) {
+	h := newHarness(t)
+
+	a := conflictMod("alpha")
+	a.Dependencies = []string{"nexus-8-191620"}
+	a.SourceData = map[string]any{
+		"dependency_names": map[string]any{"nexus-8-191620": "Lightweight Markers"},
+		"dependency_urls": map[string]any{
+			"nexus-8-191620": "https://www.nexusmods.com/darktide/mods/8",
+		},
+	}
+	h.index.put(&a)
+
+	reports, err := h.svc.DetectConflicts(context.Background())
+	require.NoError(t, err, "DetectConflicts")
+
+	report := reportFor(reports, domain.ConflictLoadOrder)
+	require.NotNil(t, report, "expected a load-order conflict, got %v", reportTypes(reports))
+
+	assert.Contains(t, report.Details, "Lightweight Markers", "Details = %q", report.Details)
+	assert.NotContains(t, report.Details, "nexus-8-191620", "Details = %q", report.Details)
+	assert.Equal(
+		t,
+		"https://www.nexusmods.com/darktide/mods/8",
+		report.DependencyURL,
+		"the report must carry the dependency's page",
+	)
+}
+
 func TestDetectConflictsDisabledDependencyIsAWarning(t *testing.T) {
 	h := newHarness(t)
 	a := conflictMod("alpha")
@@ -1461,7 +1490,36 @@ func TestResolveConflictUninstallsEitherSide(t *testing.T) {
 	}
 }
 
-func TestResolveConflictRefusesOneSidedReports(t *testing.T) {
+func TestResolveConflictUninstallsThePresentSideOfAOneSidedReport(t *testing.T) {
+	h := newHarness(t)
+	a := conflictMod("alpha")
+	a.Dependencies = []string{"ghost"}
+	h.index.put(&a)
+
+	reports, err := h.svc.DetectConflicts(context.Background())
+	require.NoError(t, err, "DetectConflicts")
+	require.NotEmpty(t, reports, "expected a missing-dependency report")
+
+	{
+		_, _, both := reports[0].ModIDs()
+		require.False(t, both, "setup: expected a one-sided report, got %v", reportTypes(reports))
+	}
+
+	err = h.svc.ResolveConflict(
+		context.Background(),
+		reports[0].Identity(),
+		ResolutionUninstallModA,
+	)
+	require.NoError(t, err, "ResolveConflict: %v", err)
+
+	assert.False(
+		t,
+		h.index.stored("alpha"),
+		"uninstall-mod-a should remove the mod that needs the missing dependency",
+	)
+}
+
+func TestResolveConflictRefusesTheAbsentSideOfAOneSidedReport(t *testing.T) {
 	h := newHarness(t)
 	a := conflictMod("alpha")
 	a.Dependencies = []string{"ghost"}
@@ -1470,20 +1528,148 @@ func TestResolveConflictRefusesOneSidedReports(t *testing.T) {
 	reports, err := h.svc.DetectConflicts(context.Background())
 	require.NoError(t, err, "DetectConflicts")
 
-	{
-		_, _, both := reports[0].ModIDs()
-		require.False(t, both, "setup: expected a one-sided report, got %v", reportTypes(reports))
-	}
-
 	err = h.svc.ResolveConflict(context.Background(), reports[0].Identity(), ResolutionDisableModB)
 	assert.True(
 		t,
 		appErrors.IsAppError(err, appErrors.ErrCodeInvalidArgument),
-		"one-sided report: %v, want INVALID_ARGUMENT",
+		"the absent side: %v, want INVALID_ARGUMENT",
 		err,
 	)
 
 	assert.True(t, h.index.enabledMap()["alpha"], "a refused resolution must not disable anything")
+}
+
+func TestResolveConflictReordersADependencyBeforeItsDependent(t *testing.T) {
+	h := newHarness(t)
+	dependent := conflictMod("dependent")
+	dependent.Dependencies = []string{"dependency"}
+	h.index.put(&dependent)
+	h.index.putValue(conflictMod("dependency"))
+	h.index.setOrder([]string{"dependent", "dependency"})
+
+	reports, err := h.svc.DetectConflicts(context.Background())
+	require.NoError(t, err, "DetectConflicts")
+	require.NotEmpty(t, reports, "expected a load-order report, got %v", reportTypes(reports))
+
+	require.NoError(
+		t,
+		h.svc.ResolveConflict(
+			context.Background(),
+			reports[0].Identity(),
+			ResolutionReorder,
+		),
+		"ResolveConflict",
+	)
+
+	order, err := h.index.LoadOrder(context.Background())
+	require.NoError(t, err, "LoadOrder")
+
+	assert.Equal(
+		t,
+		[]string{"dependency", "dependent"},
+		order,
+		"the dependency has to load first",
+	)
+}
+
+func TestResolveConflictRefusesToReorderADependencyCycle(t *testing.T) {
+	h := newHarness(t)
+	alpha := conflictMod("alpha")
+	alpha.Dependencies = []string{"beta"}
+	beta := conflictMod("beta")
+	beta.Dependencies = []string{"alpha"}
+	h.index.put(&alpha)
+	h.index.put(&beta)
+	h.index.setOrder([]string{"alpha", "beta"})
+
+	reports, err := h.svc.DetectConflicts(context.Background())
+	require.NoError(t, err, "DetectConflicts")
+	require.NotEmpty(t, reports, "expected a cycle report, got %v", reportTypes(reports))
+
+	{
+		err := h.svc.ResolveConflict(
+			context.Background(),
+			reports[0].Identity(),
+			ResolutionReorder,
+		)
+		assert.True(
+			t,
+			appErrors.IsAppError(err, appErrors.ErrCodeInvalidArgument),
+			"a cycle: %v, want INVALID_ARGUMENT",
+			err,
+		)
+	}
+
+	order, err := h.index.LoadOrder(context.Background())
+	require.NoError(t, err, "LoadOrder")
+
+	assert.Equal(t, []string{"alpha", "beta"}, order, "a refused reorder must not move anything")
+}
+
+func TestReorderBeforeDependencyRefusesWhatItCannotArrange(t *testing.T) {
+	dependent := conflictMod("dependent")
+	dependent.Dependencies = []string{"dependency"}
+	dependency := conflictMod("dependency")
+
+	report := func(a, b *domain.Mod, kind domain.ConflictType) *domain.ConflictReport {
+		return &domain.ConflictReport{Type: kind, ModA: a, ModB: b}
+	}
+
+	for _, tc := range []struct {
+		name  string
+		build func(*harness) *domain.ConflictReport
+		want  appErrors.Code
+	}{
+		{
+			name: "another conflict type",
+			build: func(*harness) *domain.ConflictReport {
+				a, b := conflictMod("alpha"), conflictMod("beta")
+				return report(&a, &b, domain.ConflictFileOverlap)
+			},
+			want: appErrors.ErrCodeInvalidArgument,
+		},
+		{
+			name: "no dependency between the pair",
+			build: func(*harness) *domain.ConflictReport {
+				a, b := conflictMod("alpha"), conflictMod("beta")
+				return report(&a, &b, domain.ConflictLoadOrder)
+			},
+			want: appErrors.ErrCodeInvalidArgument,
+		},
+		{
+			name: "no recorded order",
+			build: func(h *harness) *domain.ConflictReport {
+				h.index.putValue(dependent)
+				h.index.putValue(dependency)
+				return report(&dependent, &dependency, domain.ConflictLoadOrder)
+			},
+			want: appErrors.ErrCodeNotFound,
+		},
+		{
+			name: "dependent outside the order",
+			build: func(h *harness) *domain.ConflictReport {
+				h.index.putValue(dependent)
+				h.index.putValue(dependency)
+				h.index.setOrder([]string{"dependency"})
+				return report(&dependent, &dependency, domain.ConflictLoadOrder)
+			},
+			want: appErrors.ErrCodeNotFound,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			r := tc.build(h)
+
+			err := h.svc.reorderBeforeDependency(context.Background(), r)
+			assert.True(
+				t,
+				appErrors.IsAppError(err, tc.want),
+				"reorderBeforeDependency: %v, want %v",
+				err,
+				tc.want,
+			)
+		})
+	}
 }
 
 func TestResolveConflictRejectsAnUnknownResolution(t *testing.T) {

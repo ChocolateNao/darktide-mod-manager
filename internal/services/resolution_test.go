@@ -15,6 +15,7 @@ func TestParseConflictResolution(t *testing.T) {
 		want ConflictResolution
 	}{
 		{"keep-both", ResolutionKeepBoth},
+		{"reorder", ResolutionReorder},
 		{"disable-mod-a", ResolutionDisableModA},
 		{"disable-mod-b", ResolutionDisableModB},
 		{"uninstall-mod-a", ResolutionUninstallModA},
@@ -78,6 +79,7 @@ func TestParseConflictResolution(t *testing.T) {
 func TestParseConflictResolutionRoundTrips(t *testing.T) {
 	all := []ConflictResolution{
 		ResolutionKeepBoth,
+		ResolutionReorder,
 		ResolutionDisableModA,
 		ResolutionDisableModB,
 		ResolutionUninstallModA,
@@ -116,6 +118,7 @@ func TestConflictResolutionStringIsStable(t *testing.T) {
 	want := map[ConflictResolution]string{
 		ResolutionUnset:         "unset",
 		ResolutionKeepBoth:      "keep-both",
+		ResolutionReorder:       "reorder",
 		ResolutionDisableModA:   "disable-mod-a",
 		ResolutionDisableModB:   "disable-mod-b",
 		ResolutionUninstallModA: "uninstall-mod-a",

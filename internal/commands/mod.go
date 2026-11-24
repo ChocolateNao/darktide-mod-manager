@@ -395,8 +395,9 @@ func (c *ModCommands) ResolveConflict(reportID, how string) error {
 	if !ok {
 		return appErrors.New(
 			appErrors.ErrCodeInvalidArgument,
-			"%q is not a conflict resolution; expected keep-both, disable-mod-a, disable-mod-b, uninstall-mod-a or uninstall-mod-b",
+			"%q is not a conflict resolution; expected one of %s",
 			how,
+			api.ConflictResolutionList(),
 		)
 	}
 

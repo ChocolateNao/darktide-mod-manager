@@ -299,11 +299,17 @@ type modContext struct {
 // pageURL renders the canonical mod page address, the same form an nxm link is
 // built from, and is published as release_url so the two agree.
 func (c modContext) pageURL() string {
-	if c.scopedID == "" || c.gameDomain == "" {
+	return modPageURL(c.gameDomain, c.scopedID)
+}
+
+// modPageURL builds the canonical mod page address for a scoped id.
+func modPageURL(gameDomain, scopedID string) string {
+	gameDomain, scopedID = strings.TrimSpace(gameDomain), strings.TrimSpace(scopedID)
+	if gameDomain == "" || scopedID == "" {
 		return ""
 	}
 
-	return "https://www.nexusmods.com/" + c.gameDomain + "/mods/" + c.scopedID
+	return "https://www.nexusmods.com/" + gameDomain + "/mods/" + scopedID
 }
 
 // locationURL is the stable, non-fetchable locator published as the mod's
@@ -727,7 +733,15 @@ func ParseModID(id string) (scopedID, fileID string, ok bool) {
 	return scoped, file, true
 }
 
-// dependencyMods turns a dependency response into manager mod ids.
+// dependencyTarget is one installable requirement named by a dependency
+// response: the manager id, the mod's display name, and its page.
+type dependencyTarget struct {
+	ID   string
+	Name string
+	URL  string
+}
+
+// dependencyTargets turns a dependency response into requirements.
 //
 // Ranges in one definition are alternatives and separate definitions are
 // separate requirements, but domain.Mod.Dependencies is one flat list, so every
@@ -737,16 +751,18 @@ func ParseModID(id string) (scopedID, fileID string, ok bool) {
 //
 // Cross-game dependencies, and ones with no unresolvable id, are skipped: an id
 // that cannot be built would install the wrong mod.
-func dependencyMods(resp dependencyResponse, gameDomain string) []string {
+func dependencyTargets(resp dependencyResponse, gameDomain string) []dependencyTarget {
 	seen := map[string]bool{}
 
-	var out []string
+	var out []dependencyTarget
 
 	for _, definition := range resp.DependencyDefinitions {
 		for _, rng := range definition.Ranges {
 			target := rng.TargetModFile
-			if gameDomain != "" && target.Mod.Game.DomainName != "" &&
-				!strings.EqualFold(target.Mod.Game.DomainName, gameDomain) {
+
+			domain := target.Mod.Game.DomainName
+			if gameDomain != "" && domain != "" &&
+				!strings.EqualFold(domain, gameDomain) {
 				continue
 			}
 
@@ -756,7 +772,16 @@ func dependencyMods(resp dependencyResponse, gameDomain string) []string {
 			}
 
 			seen[id] = true
-			out = append(out, id)
+
+			if domain == "" {
+				domain = gameDomain
+			}
+
+			out = append(out, dependencyTarget{
+				ID:   id,
+				Name: strings.TrimSpace(target.Mod.Name),
+				URL:  modPageURL(domain, target.Mod.GameScopedID),
+			})
 		}
 	}
 

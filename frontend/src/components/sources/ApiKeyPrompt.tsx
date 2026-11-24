@@ -17,20 +17,6 @@ import { useSetSourceApiKey } from "@/hooks/mutations";
 import { useSourcesQuery } from "@/hooks/queries";
 import { t } from "@/lib/i18n";
 import { useUiStore } from "@/stores/ui.store";
-import { isBridgeErrorCode } from "@/types/errors";
-
-/**
- * The bridge carries the Go error code, so this compares codes: a reworded
- * message must not decide whether the user gets a dialog.
- */
-export function needsCredential(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    isBridgeErrorCode((error as { code: string }).code, "AUTH_REQUIRED")
-  );
-}
 
 /**
  * The prompt appears at the point of failure — the user came here to install a

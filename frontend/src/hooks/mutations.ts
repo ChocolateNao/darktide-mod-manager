@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import * as api from "@/bridge/client";
-import { describeBridgeFailure } from "@/bridge/dialogs";
+import { describeBridgeFailure, openLink } from "@/bridge/dialogs";
 import { notifyFailure } from "@/lib/errorToast";
 import { t } from "@/lib/i18n";
 import { modFamily, nxmModId, sameModPage } from "@/lib/modLink";
@@ -49,6 +49,21 @@ const MOD_PAGE_ERROR_CODES = new Set<BridgeErrorCode>([
 /** Whether only the mod page can clear the failure: a refused download or an expired key. */
 export function updateNeedsModPage(error: unknown): boolean {
   return MOD_PAGE_ERROR_CODES.has(api.toBridgeError(error).code);
+}
+
+/** Opens the source page for a mod that could not be downloaded automatically. */
+function openModPage(sourceId: string, modId: string, pageUrl?: string): void {
+  if (pageUrl) {
+    openLink(pageUrl);
+    return;
+  }
+
+  void api
+    .getSourceMod(sourceId, modId)
+    .then((mod) => {
+      if (mod?.sourceUrl) openLink(mod.sourceUrl);
+    })
+    .catch(report);
 }
 
 function reportUpdateFailure(error: unknown, modId: string): void {
@@ -136,6 +151,8 @@ export function useInstallMod() {
     }: {
       sourceId: string;
       modId: string;
+      /** The requirement's page, when the conflict detector already knows it. */
+      pageUrl?: string;
       force?: boolean;
     }) => {
       if (!force) await requestReplacement({ sourceId, modId });
@@ -156,19 +173,44 @@ export function useInstallMod() {
       );
 
       if (missing.length > 0) {
+        const names = mod.sourceData?.dependency_names as
+          Record<string, unknown> | undefined;
+        const described = missing.map((dep) =>
+          typeof names?.[dep] === "string" ? (names[dep] as string) : dep
+        );
         toast.warning(t("mods.missingRequirements"), {
-          description: missing.join(", "),
+          description: described.join(", "),
         });
       } else if (typeof mod.sourceData?.dependency_error === "string") {
         toast.warning(t("mods.dependencyLookupFailed"));
       }
     },
-    onError: (error) => {
+    onError: (error, variables) => {
       if (error instanceof InstallDecisionPending) return;
 
       // `mod.install.failed` is never published by the backend, so rejection is
       // the only signal; otherwise the status bar spins forever.
       failRunning("install", error);
+
+      if (updateNeedsModPage(error)) {
+        notifyFailure(t("notify.install.downloadFailed"), error, {
+          action: {
+            label:
+              variables.sourceId === "nexus"
+                ? t("mods.downloadFromNexus")
+                : t("mods.openPage"),
+            onClick: () =>
+              openModPage(
+                variables.sourceId,
+                variables.modId,
+                variables.pageUrl
+              ),
+          },
+        });
+
+        return;
+      }
+
       report(error);
     },
   });
@@ -395,7 +437,8 @@ export function useResolveConflict() {
       reportId: string;
       how: Parameters<typeof api.resolveConflict>[1];
     }) => api.resolveConflict(reportId, how),
-    onSuccess: () => invalidate(queryClient, ["mods", "conflicts", "updates"]),
+    onSuccess: () =>
+      invalidate(queryClient, ["mods", "loadOrder", "conflicts", "updates"]),
     onError: report,
   });
 }

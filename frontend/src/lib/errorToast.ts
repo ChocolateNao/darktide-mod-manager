@@ -51,5 +51,6 @@ export function notifyFailure(
     description: body.description,
     action: options.action ?? body.details,
     cancel: options.action ? body.details : undefined,
+    className: body.details ? "toast-stack-actions" : undefined,
   });
 }

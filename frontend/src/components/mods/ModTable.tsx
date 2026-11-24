@@ -35,6 +35,7 @@ import { toast } from "sonner";
 
 import * as api from "@/bridge/client";
 import { EmptyState } from "@/components/common/Surfaces";
+import { UninstallConfirmDialog } from "@/components/mods/UninstallConfirmDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,7 +78,6 @@ import {
   useRelinkMod,
   useReorderMods,
   useToggleMod,
-  useUninstallMod,
   useUpdateMod,
 } from "@/hooks/mutations";
 import { useGameActionsForMod } from "@/hooks/useModActions";
@@ -665,10 +665,8 @@ const ModCells = memo(function ModCells({ mod, position }: ModCellsProps) {
   const update = useUpdateMod();
   const cancelUpdate = useCancelUpdate();
   const checkUpdate = useCheckModUpdate();
-  const uninstall = useUninstallMod();
   const relink = useRelinkMod();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [trashAvailable, setTrashAvailable] = useState(false);
   const updateInfo = useModsStore((state) => selectUpdateFor(state, mod.id));
   const linkStatus = useModsStore((state) => selectLinkStatus(state, mod.id));
   const modActions = useGameActionsForMod();
@@ -900,16 +898,7 @@ const ModCells = memo(function ModCells({ mod, position }: ModCellsProps) {
 
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
-                disabled={uninstall.isPending}
-                onSelect={() => {
-                  setConfirmDelete(true);
-                  if (mod.external) {
-                    api
-                      .trashAvailable()
-                      .then(setTrashAvailable)
-                      .catch(() => setTrashAvailable(false));
-                  }
-                }}
+                onSelect={() => setConfirmDelete(true)}
               >
                 <Trash2 className="size-4" />
                 {t("mods.uninstall")}
@@ -918,64 +907,11 @@ const ModCells = memo(function ModCells({ mod, position }: ModCellsProps) {
           </DropdownMenu>
         </div>
       </TableCell>
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {mod.external
-                ? t("mods.deleteExternalTitle", { name: mod.name })
-                : t("mods.uninstallConfirm", { name: mod.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {mod.external
-                ? t("mods.deleteExternalHint")
-                : t("mods.deleteKnownHint")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            {mod.external ? (
-              <>
-                {trashAvailable && (
-                  <AlertDialogAction
-                    variant="outline"
-                    onClick={() =>
-                      uninstall.mutate({
-                        id: mod.id,
-                        purgeCache: false,
-                        trash: true,
-                      })
-                    }
-                  >
-                    {t("mods.moveToTrash")}
-                  </AlertDialogAction>
-                )}
-                <AlertDialogAction
-                  variant="destructive"
-                  onClick={() =>
-                    uninstall.mutate({
-                      id: mod.id,
-                      purgeCache: false,
-                      trash: false,
-                    })
-                  }
-                >
-                  {t("mods.deletePermanently")}
-                </AlertDialogAction>
-              </>
-            ) : (
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() =>
-                  uninstall.mutate({ id: mod.id, purgeCache: false })
-                }
-              >
-                {t("mods.uninstall")}
-              </AlertDialogAction>
-            )}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <UninstallConfirmDialog
+        mod={mod}
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+      />
     </>
   );
 });

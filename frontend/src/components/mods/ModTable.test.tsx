@@ -179,6 +179,24 @@ describe("ModTable load order", () => {
     expect(checkUpdateMutate).toHaveBeenCalledWith("alpha", expect.anything());
   });
 
+  it("asks for the same confirmation before uninstalling from the menu", async () => {
+    seed([mod("alpha")], ["alpha"]);
+
+    renderTable();
+
+    const user = userEvent.setup();
+    await user.click(
+      within(rowFor("ALPHA")).getByRole("button", { name: t("mods.more") })
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: t("mods.uninstall") })
+    );
+
+    expect(
+      await screen.findByText(t("mods.uninstallConfirm", { name: "ALPHA" }))
+    ).toBeInTheDocument();
+  });
+
   it("shortens the external disabled badge and keeps the full text as a tooltip", () => {
     seed([mod("alpha", { external: true, enabled: false })], ["alpha"]);
 

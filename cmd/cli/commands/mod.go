@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -810,7 +809,7 @@ func newModConflictsCommand(s *session) *cobra.Command {
 				resolution, ok := api.ParseConflictResolution(how)
 				if !ok {
 					return fatalf("unknown resolution %q; use one of %s",
-						strings.TrimSpace(how), resolutionNames())
+						strings.TrimSpace(how), api.ConflictResolutionList())
 				}
 
 				if err := client.ResolveConflict(cmd.Context(), want, resolution); err != nil {
@@ -855,28 +854,9 @@ func newModConflictsCommand(s *session) *cobra.Command {
 	}
 	flags := command.Flags()
 	flags.StringVar(&resolveID, "resolve", "", "resolve the report with this id")
-	flags.StringVar(&how, "how", "", "how to resolve it: "+resolutionNames())
+	flags.StringVar(&how, "how", "", "how to resolve it: "+api.ConflictResolutionList())
 
 	return command
-}
-
-// resolutionNames lists the spellings ParseConflictResolution accepts for a usage
-// message, built from the values so a resolution added later needs no second edit.
-func resolutionNames() string {
-	names := make([]string, 0, 5)
-	for _, resolution := range []api.ConflictResolution{
-		api.ResolutionKeepBoth,
-		api.ResolutionDisableModA,
-		api.ResolutionDisableModB,
-		api.ResolutionUninstallModA,
-		api.ResolutionUninstallModB,
-	} {
-		names = append(names, resolution.String())
-	}
-
-	sort.Strings(names)
-
-	return strings.Join(names, ", ")
 }
 
 func modState(mod api.Mod) string {

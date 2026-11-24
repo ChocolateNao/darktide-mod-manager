@@ -80,6 +80,25 @@ func dependencyLabel(id string, byID map[string]domain.Mod) string {
 	return id
 }
 
+// declaredDependencyLabel names a dependency that is not installed: the name the
+// owner's source recorded, else the id.
+func declaredDependencyLabel(owner *domain.Mod, id string, byID map[string]domain.Mod) string {
+	names, _ := owner.SourceData[domain.SourceDataDependencyNames].(map[string]any)
+	if name, _ := names[id].(string); strings.TrimSpace(name) != "" {
+		return strings.TrimSpace(name)
+	}
+
+	return dependencyLabel(id, byID)
+}
+
+// declaredDependencyURL is the page a missing dependency can be downloaded from.
+func declaredDependencyURL(owner *domain.Mod, id string) string {
+	urls, _ := owner.SourceData[domain.SourceDataDependencyURLs].(map[string]any)
+	url, _ := urls[id].(string)
+
+	return strings.TrimSpace(url)
+}
+
 // dependencyLabels names a path of dependencies for one report.
 func dependencyLabels(ids []string, byID map[string]domain.Mod) []string {
 	out := make([]string, 0, len(ids))
@@ -683,16 +702,17 @@ func dependencyConflicts(
 				// No ModB: the dependency is not installed, so there is no mod to
 				// point at and no "disable mod B" action to offer.
 				out = append(out, domain.ConflictReport{
-					Type:         domain.ConflictLoadOrder,
-					ModA:         &m,
-					DependencyID: dep,
-					Severity:     domain.SeverityError,
+					Type:          domain.ConflictLoadOrder,
+					ModA:          &m,
+					DependencyID:  dep,
+					DependencyURL: declaredDependencyURL(&m, dep),
+					Severity:      domain.SeverityError,
 					Details: fmt.Sprintf(
 						"%s requires %s, which is not installed",
 						userLabel(&m),
-						dependencyLabel(dep, byID),
+						declaredDependencyLabel(&m, dep, byID),
 					),
-					Recommendation: "install the missing dependency or disable " + userLabel(&m),
+					Recommendation: "install the missing dependency",
 				})
 
 				continue
@@ -1019,11 +1039,11 @@ func (s *ModService) ResolveConflict(
 		return nil
 	}
 
-	first, second, both := report.ModIDs()
-	if !both {
-		return appErrors.New(appErrors.ErrCodeInvalidArgument,
-			"conflict %s does not name two mods, so %s cannot be chosen", id, how)
+	if how == ResolutionReorder {
+		return s.reorderBeforeDependency(ctx, report)
 	}
+
+	first, second, _ := report.ModIDs()
 
 	var (
 		target  string
@@ -1044,9 +1064,117 @@ func (s *ModService) ResolveConflict(
 			"unknown conflict resolution %d", int(how))
 	}
 
+	if target == "" {
+		return appErrors.New(appErrors.ErrCodeInvalidArgument,
+			"conflict %s has no mod on that side, so %s cannot be chosen", id, how)
+	}
+
 	if disable {
 		return s.DisableMod(ctx, target)
 	}
 
 	return s.Uninstall(ctx, target, UninstallOptions{})
+}
+
+// reorderBeforeDependency puts the dependency of a load-order report ahead of
+// every mod that requires it, so one fix can settle more than the quoted pair.
+func (s *ModService) reorderBeforeDependency(
+	ctx context.Context,
+	report *domain.ConflictReport,
+) error {
+	if report.Type != domain.ConflictLoadOrder || report.ModA == nil || report.ModB == nil {
+		return appErrors.New(appErrors.ErrCodeInvalidArgument,
+			"reorder needs a load-order report naming two mods")
+	}
+
+	dependent, dependency := report.ModA.ID, report.ModB.ID
+	if !report.ModA.HasDependency(dependency) {
+		return appErrors.New(appErrors.ErrCodeInvalidArgument,
+			"%s does not depend on %s, so reordering cannot settle %s",
+			userLabel(report.ModA), userLabel(report.ModB), report.Identity())
+	}
+
+	mods, err := s.ListMods(ctx)
+	if err != nil {
+		return err
+	}
+
+	if reachesDependency(mods, dependency, dependent) {
+		return appErrors.New(appErrors.ErrCodeInvalidArgument,
+			"%s and %s depend on each other, so reordering cannot break the cycle",
+			userLabel(report.ModA), userLabel(report.ModB))
+	}
+
+	order := s.gameLoadOrder(ctx)
+	if len(order) == 0 {
+		return appErrors.New(appErrors.ErrCodeNotFound,
+			"no load order is recorded, so %s cannot be reordered", report.Identity())
+	}
+
+	dependents := make(map[string]bool, len(mods))
+	for i := range mods {
+		if mods[i].HasDependency(dependency) {
+			dependents[mods[i].ID] = true
+		}
+	}
+
+	next := make([]string, 0, len(order))
+	placed := false
+
+	for _, id := range order {
+		if id == dependency {
+			continue
+		}
+
+		if dependents[id] && !placed {
+			next = append(next, dependency)
+			placed = true
+		}
+
+		next = append(next, id)
+	}
+
+	if !placed {
+		return appErrors.New(appErrors.ErrCodeNotFound,
+			"%s is not in the load order, so %s cannot be reordered",
+			userLabel(report.ModB), report.Identity())
+	}
+
+	return s.ReorderMods(ctx, next)
+}
+
+// reachesDependency reports whether start depends on target through any chain
+// of installed mods.
+func reachesDependency(mods []domain.Mod, start, target string) bool {
+	byID := make(map[string]domain.Mod, len(mods))
+	for _, mod := range mods {
+		byID[mod.ID] = mod
+	}
+
+	seen := make(map[string]bool, len(mods))
+	queue := []string{start}
+
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+
+		if seen[id] {
+			continue
+		}
+
+		seen[id] = true
+
+		for _, dep := range byID[id].Dependencies {
+			dep = strings.TrimSpace(dep)
+			if dep == target {
+				return true
+			}
+
+			if !seen[dep] {
+				queue = append(queue, dep)
+			}
+		}
+	}
+
+	return false
 }

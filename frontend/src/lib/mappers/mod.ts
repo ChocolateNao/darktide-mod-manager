@@ -108,6 +108,7 @@ export const mapConflicts = (raw: unknown): ConflictReport[] =>
     modA: wire.mod_a ? fromModWire(wire.mod_a) : undefined,
     modB: wire.mod_b ? fromModWire(wire.mod_b) : undefined,
     dependencyId: wire.dependency_id,
+    dependencyUrl: wire.dependency_url,
     details: wire.details,
     severity: wire.severity,
     recommendation: wire.recommendation,

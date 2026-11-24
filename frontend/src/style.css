@@ -242,3 +242,20 @@
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* A toast whose button carries a document drops the buttons to their own row,
+   so the description keeps the full width. */
+[data-sonner-toast][data-styled="true"].toast-stack-actions {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+[data-sonner-toast][data-styled="true"].toast-stack-actions [data-content] {
+  flex-basis: calc(100% - 22px);
+}
+
+[data-sonner-toast][data-styled="true"].toast-stack-actions [data-button],
+[data-sonner-toast][data-styled="true"].toast-stack-actions [data-cancel] {
+  margin-inline: 0;
+  margin-top: 4px;
+}

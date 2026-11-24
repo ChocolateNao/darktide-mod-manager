@@ -87,6 +87,8 @@ export interface ConflictReport {
   modB?: Mod;
   /** The missing dependency's id when a report has no second mod to name. */
   dependencyId?: string;
+  /** The missing dependency's page, opened when it cannot be downloaded. */
+  dependencyUrl?: string;
   details: string;
   severity: ConflictSeverity;
   recommendation: string;
@@ -94,6 +96,7 @@ export interface ConflictReport {
 
 export type ConflictResolution =
   | "keep-both"
+  | "reorder"
   | "disable-mod-a"
   | "disable-mod-b"
   | "uninstall-mod-a"

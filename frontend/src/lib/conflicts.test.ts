@@ -66,9 +66,8 @@ describe("conflictSides", () => {
 });
 
 describe("actionsFor", () => {
-  it("offers every resolution for a file overlap", () => {
+  it("offers a disable or an uninstall for a file overlap", () => {
     expect(actionsFor(report("file_overlap", mod("b"), mod("a")))).toEqual([
-      { kind: "resolve", how: "keep-both" },
       { kind: "resolve", how: "disable-mod-a" },
       { kind: "resolve", how: "disable-mod-b" },
       { kind: "resolve", how: "uninstall-mod-a" },
@@ -98,7 +97,6 @@ describe("actionsFor", () => {
       { kind: "update", modId: "a" },
       { kind: "resolve", how: "disable-mod-b" },
       { kind: "resolve", how: "uninstall-mod-b" },
-      { kind: "resolve", how: "keep-both" },
     ]);
   });
 
@@ -107,7 +105,6 @@ describe("actionsFor", () => {
       { kind: "update", modId: "z" },
       { kind: "resolve", how: "disable-mod-a" },
       { kind: "resolve", how: "uninstall-mod-a" },
-      { kind: "resolve", how: "keep-both" },
     ]);
   });
 
@@ -117,7 +114,6 @@ describe("actionsFor", () => {
 
     expect(actionsFor(r)).toEqual([
       { kind: "download", sourceId: "local", modId: "missing" },
-      { kind: "resolve", how: "disable-mod-a" },
       { kind: "resolve", how: "uninstall-mod-a" },
     ]);
   });
@@ -127,7 +123,6 @@ describe("actionsFor", () => {
     r.dependencyId = "missing";
 
     expect(actionsFor(r)).toEqual([
-      { kind: "resolve", how: "disable-mod-a" },
       { kind: "resolve", how: "uninstall-mod-a" },
     ]);
   });
@@ -138,13 +133,30 @@ describe("actionsFor", () => {
     ).toEqual([
       { kind: "enable", modId: "b" },
       { kind: "resolve", how: "disable-mod-a" },
-      { kind: "resolve", how: "keep-both" },
     ]);
   });
 
-  it("offers keep-both or a disable for a load-order or cycle", () => {
-    expect(actionsFor(report("load_order", mod("b"), mod("a")))).toEqual([
-      { kind: "resolve", how: "keep-both" },
+  it("reorders a dependency loaded after its dependent", () => {
+    const dependent = mod("b", { dependencies: ["a"] });
+    const dependency = mod("a");
+
+    expect(
+      actionsFor(report("load_order", dependent, dependency), [
+        dependent,
+        dependency,
+      ])
+    ).toEqual([
+      { kind: "resolve", how: "reorder" },
+      { kind: "resolve", how: "disable-mod-a" },
+      { kind: "resolve", how: "disable-mod-b" },
+    ]);
+  });
+
+  it("does not offer a reorder across a dependency cycle", () => {
+    const a = mod("a", { dependencies: ["b"] });
+    const b = mod("b", { dependencies: ["a"] });
+
+    expect(actionsFor(report("load_order", a, b), [a, b])).toEqual([
       { kind: "resolve", how: "disable-mod-a" },
       { kind: "resolve", how: "disable-mod-b" },
     ]);

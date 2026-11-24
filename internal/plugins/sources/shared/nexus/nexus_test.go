@@ -1003,6 +1003,24 @@ func TestGetModReadsTheDependencyResponse(t *testing.T) {
 		assert.Fail(t, "SourceData carries no dlc_dependencies although the response named one")
 	}
 
+	names, _ := mod.SourceData["dependency_names"].(map[string]any)
+	assert.Equal(
+		t,
+		"Requirement Mod",
+		names["nexus-950-8001"],
+		"dependency_names = %#v, want the dependency's mod name",
+		mod.SourceData["dependency_names"],
+	)
+
+	urls, _ := mod.SourceData["dependency_urls"].(map[string]any)
+	assert.Equal(
+		t,
+		"https://www.nexusmods.com/darktide/mods/950",
+		urls["nexus-950-8001"],
+		"dependency_urls = %#v, want the dependency's page",
+		mod.SourceData["dependency_urls"],
+	)
+
 	if _, ok := mod.SourceData["dependency_error"]; ok {
 		assert.Fail(t, "SourceData records a dependency_error although the read succeeded")
 	}

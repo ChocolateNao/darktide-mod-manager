@@ -5,10 +5,13 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as BridgeClient from "@/bridge/client";
+import type * as DialogsModule from "@/bridge/dialogs";
+import { openLink } from "@/bridge/dialogs";
 import {
   useCheckModUpdate,
   useInstallMod,
   useReorderMods,
+  useResolveConflict,
   useSetConfigValue,
   useSetSourceApiKey,
   useToggleMod,
@@ -26,12 +29,19 @@ vi.mock("@/bridge/client", async (importOriginal) => ({
   ...(await importOriginal<typeof BridgeClient>()),
   checkModUpdate: vi.fn(),
   enableMod: vi.fn(async () => undefined),
+  getSourceMod: vi.fn(),
   installMod: vi.fn(),
   openModSource: vi.fn(async () => undefined),
   reorderMods: vi.fn(async () => undefined),
+  resolveConflict: vi.fn(async () => undefined),
   setConfigValue: vi.fn(async () => undefined),
   setSourceApiKey: vi.fn(async () => undefined),
   updateMod: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/bridge/dialogs", async (importOriginal) => ({
+  ...(await importOriginal<typeof DialogsModule>()),
+  openLink: vi.fn(),
 }));
 
 const api = await import("@/bridge/client");
@@ -67,6 +77,18 @@ function wrapperFor(client: QueryClient) {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
   };
+}
+
+/** The action on the first failure toast, after checking it is a button. */
+function firstToastAction() {
+  const [, options] = vi.mocked(toast.error).mock.calls[0];
+  const action = options?.action;
+
+  if (typeof action !== "object" || action === null || !("onClick" in action)) {
+    throw new Error("expected the failure toast to offer an action");
+  }
+
+  return action;
 }
 
 /**
@@ -248,6 +270,29 @@ describe("useReorderMods", () => {
   });
 });
 
+describe("useResolveConflict", () => {
+  it("refetches the load order a reorder changed", async () => {
+    const client = makeClient();
+    const { invalidations } = watch(client);
+    const { result } = renderHook(() => useResolveConflict(), {
+      wrapper: wrapperFor(client),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        reportId: "load_order:dependency:dependent",
+        how: "reorder",
+      });
+    });
+
+    expect(api.resolveConflict).toHaveBeenCalledWith(
+      "load_order:dependency:dependent",
+      "reorder"
+    );
+    expect(invalidations).toContainEqual(["load-order"]);
+  });
+});
+
 describe("useInstallMod", () => {
   let client: QueryClient;
 
@@ -258,7 +303,10 @@ describe("useInstallMod", () => {
       .getState()
       .setMods([{ ...stubMod("alpha"), version: "1.0.0", sourceId: "nexus" }]);
     vi.mocked(api.checkModUpdate).mockReset();
+    vi.mocked(api.getSourceMod).mockReset();
     vi.mocked(api.installMod).mockReset();
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(openLink).mockClear();
   });
 
   afterEach(() => {
@@ -366,6 +414,71 @@ describe("useInstallMod", () => {
 
     expect(api.checkModUpdate).not.toHaveBeenCalled();
     expect(api.installMod).toHaveBeenCalledWith("nexus", "alpha", true);
+  });
+
+  it("offers the site page when the install download is refused", async () => {
+    vi.mocked(api.installMod).mockRejectedValueOnce(
+      "AUTH_FAILED: premium required"
+    );
+
+    const { result } = renderHook(() => useInstallMod(), {
+      wrapper: wrapperFor(client),
+    });
+
+    await act(async () => {
+      await result.current
+        .mutateAsync({
+          sourceId: "nexus",
+          modId: "nexus-8-191620",
+          pageUrl: "https://www.nexusmods.com/darktide/mods/8",
+          force: true,
+        })
+        .catch(() => undefined);
+    });
+
+    const [title] = vi.mocked(toast.error).mock.calls[0];
+    expect(title).toBe("Could not download the mod");
+    expect(vi.mocked(toast.error).mock.calls[0][1]?.action).toMatchObject({
+      label: "Download from the Nexus website",
+    });
+
+    firstToastAction().onClick(new MouseEvent("click") as never);
+
+    expect(openLink).toHaveBeenCalledWith(
+      "https://www.nexusmods.com/darktide/mods/8"
+    );
+  });
+
+  it("finds the page from the source when the failure carries none", async () => {
+    vi.mocked(api.installMod).mockRejectedValueOnce(
+      "AUTH_FAILED: premium required"
+    );
+    vi.mocked(api.getSourceMod).mockResolvedValueOnce({
+      ...stubMod("nexus-8-191620"),
+      sourceUrl: "https://www.nexusmods.com/darktide/mods/8",
+    });
+
+    const { result } = renderHook(() => useInstallMod(), {
+      wrapper: wrapperFor(client),
+    });
+
+    await act(async () => {
+      await result.current
+        .mutateAsync({
+          sourceId: "nexus",
+          modId: "nexus-8-191620",
+          force: true,
+        })
+        .catch(() => undefined);
+    });
+
+    firstToastAction().onClick(new MouseEvent("click") as never);
+
+    await waitFor(() => {
+      expect(openLink).toHaveBeenCalledWith(
+        "https://www.nexusmods.com/darktide/mods/8"
+      );
+    });
   });
 
   it("asks before installing another file of an installed mod page", async () => {

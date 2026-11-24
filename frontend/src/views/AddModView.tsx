@@ -15,10 +15,7 @@ import {
   Hint,
 } from "@/components/common/Surfaces";
 import { PageHeader } from "@/components/layout/PageHeader";
-import {
-  ApiKeyPrompt,
-  needsCredential,
-} from "@/components/sources/ApiKeyPrompt";
+import { ApiKeyPrompt } from "@/components/sources/ApiKeyPrompt";
 import { SearchResultCard } from "@/components/sources/SearchResultCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +33,7 @@ import {
   useSearchQuery,
   useSourcesQuery,
 } from "@/hooks/queries";
+import { needsCredential } from "@/lib/credentials";
 import { t } from "@/lib/i18n";
 import { isNxmLink, modFamily } from "@/lib/modLink";
 import { selectMods, useModsStore } from "@/stores/mods.store";

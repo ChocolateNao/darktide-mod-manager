@@ -806,8 +806,13 @@ func dependencyResponseFixture() dependencyResponse {
 		DependencyDefinitions: []dependencyDefinition{
 			{ID: "d1", Ranges: []dependencyRange{
 				{ID: "r1", TargetModFile: fileWithMod{
-					ID: "8001", Name: "Dependency Main",
-					Mod: minimalMod{GameScopedID: "950", Game: minimalGame{DomainName: "darktide"}},
+					ID:   "8001",
+					Name: "Dependency Main",
+					Mod: minimalMod{
+						GameScopedID: "950",
+						Name:         "Named Dependency",
+						Game:         minimalGame{DomainName: "darktide"},
+					},
 				}},
 			}},
 			{ID: "d2", Ranges: []dependencyRange{
@@ -847,28 +852,52 @@ func dependencyResponseFixture() dependencyResponse {
 	}
 }
 
-func TestDependencyModsFlattensAlternatives(t *testing.T) {
+func TestDependencyTargetsFlattensAlternatives(t *testing.T) {
 	// The API treats those ranges as alternatives while Dependencies is a flat "all of
 	// these" list, so a superset can hide a file that is installed.
-	got := dependencyMods(dependencyResponseFixture(), "darktide")
+	got := dependencyIDs(dependencyTargets(dependencyResponseFixture(), "darktide"))
 
 	want := []string{"nexus-950-8001", "nexus-951-8101", "nexus-952-8102"}
-	require.Len(t, got, len(want), "dependencyMods = %v, want %v", got, want)
+	require.Len(t, got, len(want), "dependencyTargets = %v, want %v", got, want)
 
 	for i := range want {
-		assert.Equal(t, want[i], got[i], "dependencyMods[%d] = %q, want %q", i, got[i], want[i])
+		assert.Equal(t, want[i], got[i], "dependencyTargets[%d] = %q, want %q", i, got[i], want[i])
 	}
 }
 
-func TestDependencyModsSkipsWhatCannotBeResolved(t *testing.T) {
-	got := dependencyMods(dependencyResponseFixture(), "darktide")
+func dependencyIDs(targets []dependencyTarget) []string {
+	var out []string
+
+	for _, target := range targets {
+		out = append(out, target.ID)
+	}
+
+	return out
+}
+
+func TestDependencyTargetsCarryNameAndPage(t *testing.T) {
+	got := dependencyTargets(dependencyResponseFixture(), "darktide")
+	require.NotEmpty(t, got, "dependencyTargets returned nothing")
+
+	assert.Equal(t, "Named Dependency", got[0].Name, "Name = %q, want the mod's name", got[0].Name)
+	assert.Equal(
+		t,
+		"https://www.nexusmods.com/darktide/mods/950",
+		got[0].URL,
+		"URL = %q, want the mod page",
+		got[0].URL,
+	)
+}
+
+func TestDependencyTargetsSkipsWhatCannotBeResolved(t *testing.T) {
+	got := dependencyIDs(dependencyTargets(dependencyResponseFixture(), "darktide"))
 	for _, id := range got {
 		if id == "nexus-8201-8201" {
-			assert.Fail(t, "dependencyMods kept a dependency on another game")
+			assert.Fail(t, "dependencyTargets kept a dependency on another game")
 		}
 
 		if strings.HasSuffix(id, "-8301") {
-			assert.Fail(t, "dependencyMods kept a dependency whose mod has no id to resolve")
+			assert.Fail(t, "dependencyTargets kept a dependency whose mod has no id to resolve")
 		}
 	}
 	// The same file named by two requirements appears once.
@@ -878,14 +907,14 @@ func TestDependencyModsSkipsWhatCannotBeResolved(t *testing.T) {
 	}
 
 	for id, count := range seen {
-		assert.False(t, count > 1, "dependencyMods listed %q %d times", id, count)
+		assert.False(t, count > 1, "dependencyTargets listed %q %d times", id, count)
 	}
 }
 
-func TestDependencyModsOnEmptyInput(t *testing.T) {
-	if got := dependencyMods(dependencyResponse{}, "darktide"); got != nil {
+func TestDependencyTargetsOnEmptyInput(t *testing.T) {
+	if got := dependencyTargets(dependencyResponse{}, "darktide"); got != nil {
 		assert.Fail(t,
-			"dependencyMods(empty) = %v, want nil: a mod that needs nothing should say nothing",
+			"dependencyTargets(empty) = %v, want nil: a mod that needs nothing should say nothing",
 			got,
 		)
 	}
@@ -900,27 +929,27 @@ func TestDependencyModsOnEmptyInput(t *testing.T) {
 			},
 		}}}},
 	}}
-	got := dependencyMods(onlyOther, "")
+	got := dependencyTargets(onlyOther, "")
 	assert.Len(
 		t,
 		got,
 		1,
-		"dependencyMods with no configured game = %v, want the one dependency kept",
+		"dependencyTargets with no configured game = %v, want the one dependency kept",
 		got,
 	)
 	// The game comparison is case-insensitive because a slug is lower case on the
 	// site but a caller may have capitalised it.
-	got = dependencyMods(onlyOther, "SKYRIMSPECIALEDITION")
+	got = dependencyTargets(onlyOther, "SKYRIMSPECIALEDITION")
 	assert.Len(
 		t,
 		got,
 		1,
-		"dependencyMods with a differently-cased game = %v, want the dependency kept",
+		"dependencyTargets with a differently-cased game = %v, want the dependency kept",
 		got,
 	)
 
-	got = dependencyMods(onlyOther, "darktide")
-	assert.Empty(t, got, "dependencyMods for another game = %v, want none kept", got)
+	got = dependencyTargets(onlyOther, "darktide")
+	assert.Empty(t, got, "dependencyTargets for another game = %v, want none kept", got)
 }
 
 func TestDLCNames(t *testing.T) {

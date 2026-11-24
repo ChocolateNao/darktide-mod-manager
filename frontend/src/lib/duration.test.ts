@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { goDuration } from "@/components/common/DurationField";
+import { goDuration } from "@/lib/duration";
 
 /*
  * Go's duration syntax is what `domain.Duration` parses and what a hand-edited

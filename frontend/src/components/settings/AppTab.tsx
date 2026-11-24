@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useSetConfigValue } from "@/hooks/mutations";
-import { useConfigQuery } from "@/hooks/queries";
+import { useAppVersionQuery, useConfigQuery } from "@/hooks/queries";
 import { t } from "@/lib/i18n";
 import { selectConfig, useConfigStore } from "@/stores/config.store";
 import {
@@ -35,6 +35,8 @@ const THEMES = ["light", "dark", "system"] as const;
 export function AppTab() {
   const config = useConfigStore(selectConfig);
   useConfigQuery();
+
+  const { data: version } = useAppVersionQuery();
   const setConfigValue = useSetConfigValue();
 
   const toggles = useNotificationsStore(selectToggles);
@@ -89,6 +91,12 @@ export function AppTab() {
               <SelectItem value="en">English</SelectItem>
             </SelectContent>
           </Select>
+        </FieldRow>
+
+        <FieldRow label={t("settings.version")} htmlFor="app-version">
+          <span id="app-version" className="text-sm text-muted-foreground">
+            {version ?? "—"}
+          </span>
         </FieldRow>
 
         <FieldRow label={t("settings.compact")} htmlFor="ui-compact">

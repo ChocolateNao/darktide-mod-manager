@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 
+import { UninstallConfirmDialog } from "@/components/mods/UninstallConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,8 +29,8 @@ function displayName(mod?: Mod): string {
 
 function labelFor(how: ConflictResolution, sides: ConflictSides): string {
   switch (how) {
-    case "keep-both":
-      return t("conflicts.resolve.keep-both");
+    case "reorder":
+      return t("conflicts.resolve.reorder");
     case "disable-mod-a":
       return t("conflicts.resolve.disable-mod-a", {
         name: displayName(sides.a),
@@ -90,78 +92,103 @@ function ResolutionButtons({ report }: ResolutionButtonsProps) {
   const toggle = useToggleMod();
   const update = useUpdateMod();
   const sides = conflictSides(report);
+  const mods = useModsStore((state) => state.mods);
+  const [uninstallTarget, setUninstallTarget] = useState<Mod | null>(null);
+
+  const resolveAction = (how: ConflictResolution) => {
+    if (how.startsWith("uninstall")) {
+      const target = how.endsWith("-a") ? sides.a : sides.b;
+      if (target) {
+        setUninstallTarget(target);
+        return;
+      }
+    }
+
+    resolve.mutate({ reportId: report.id, how });
+  };
 
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {actionsFor(report).map((action) => {
-        switch (action.kind) {
-          case "resolve":
-            return (
-              <ActionButton
-                key={action.how}
-                label={labelFor(action.how, sides)}
-                destructive={action.how.startsWith("uninstall")}
-                pending={resolve.isPending}
-                loading={
-                  resolve.isPending && resolve.variables?.how === action.how
-                }
-                onClick={() =>
-                  resolve.mutate({ reportId: report.id, how: action.how })
-                }
-              />
-            );
-          case "download":
-            return (
-              <ActionButton
-                key={`download-${action.modId}`}
-                label={t("mods.installRequirement")}
-                pending={install.isPending}
-                loading={
-                  install.isPending && install.variables?.modId === action.modId
-                }
-                onClick={() =>
-                  install.mutate({
-                    sourceId: action.sourceId,
-                    modId: action.modId,
-                  })
-                }
-              />
-            );
-          case "enable":
-            return (
-              <ActionButton
-                key={`enable-${action.modId}`}
-                label={t("conflicts.resolve.enable", {
-                  name: displayName(report.modB),
-                })}
-                pending={toggle.isPending}
-                loading={
-                  toggle.isPending &&
-                  toggle.variables?.id === action.modId &&
-                  toggle.variables?.enable
-                }
-                onClick={() =>
-                  toggle.mutate({ id: action.modId, enable: true })
-                }
-              />
-            );
-          case "update":
-            return (
-              <ActionButton
-                key={`update-${action.modId}`}
-                label={t("conflicts.resolve.update", {
-                  name: displayName(report.modB),
-                })}
-                pending={update.isPending}
-                loading={
-                  update.isPending && update.variables?.id === action.modId
-                }
-                onClick={() => update.mutate({ id: action.modId })}
-              />
-            );
-        }
-      })}
-    </div>
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        {actionsFor(report, mods).map((action) => {
+          switch (action.kind) {
+            case "resolve":
+              return (
+                <ActionButton
+                  key={action.how}
+                  label={labelFor(action.how, sides)}
+                  destructive={action.how.startsWith("uninstall")}
+                  pending={resolve.isPending}
+                  loading={
+                    resolve.isPending && resolve.variables?.how === action.how
+                  }
+                  onClick={() => resolveAction(action.how)}
+                />
+              );
+            case "download":
+              return (
+                <ActionButton
+                  key={`download-${action.modId}`}
+                  label={t("mods.installRequirement")}
+                  pending={install.isPending}
+                  loading={
+                    install.isPending &&
+                    install.variables?.modId === action.modId
+                  }
+                  onClick={() =>
+                    install.mutate({
+                      sourceId: action.sourceId,
+                      modId: action.modId,
+                      pageUrl: report.dependencyUrl,
+                    })
+                  }
+                />
+              );
+            case "enable":
+              return (
+                <ActionButton
+                  key={`enable-${action.modId}`}
+                  label={t("conflicts.resolve.enable", {
+                    name: displayName(report.modB),
+                  })}
+                  pending={toggle.isPending}
+                  loading={
+                    toggle.isPending &&
+                    toggle.variables?.id === action.modId &&
+                    toggle.variables?.enable
+                  }
+                  onClick={() =>
+                    toggle.mutate({ id: action.modId, enable: true })
+                  }
+                />
+              );
+            case "update":
+              return (
+                <ActionButton
+                  key={`update-${action.modId}`}
+                  label={t("conflicts.resolve.update", {
+                    name: displayName(report.modB),
+                  })}
+                  pending={update.isPending}
+                  loading={
+                    update.isPending && update.variables?.id === action.modId
+                  }
+                  onClick={() => update.mutate({ id: action.modId })}
+                />
+              );
+          }
+        })}
+      </div>
+      {uninstallTarget ? (
+        <UninstallConfirmDialog
+          mod={uninstallTarget}
+          open
+          onOpenChange={(open) => {
+            if (!open) setUninstallTarget(null);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

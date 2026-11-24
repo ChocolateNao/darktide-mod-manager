@@ -888,7 +888,35 @@ func (s *Source) attachDependencies(ctx context.Context, mod *domain.Mod) {
 		return
 	}
 
-	mod.Dependencies = dependencyMods(resp, s.gameDomain)
+	targets := dependencyTargets(resp, s.gameDomain)
+
+	ids := make([]string, 0, len(targets))
+	names := map[string]any{}
+	urls := map[string]any{}
+
+	for _, target := range targets {
+		ids = append(ids, target.ID)
+
+		if target.Name != "" {
+			names[target.ID] = target.Name
+		}
+
+		if target.URL != "" {
+			urls[target.ID] = target.URL
+		}
+	}
+
+	mod.Dependencies = ids
+
+	// Kept so a missing requirement can be named and opened without an API call.
+	if len(names) > 0 {
+		mod.SourceData[domain.SourceDataDependencyNames] = names
+	}
+
+	if len(urls) > 0 {
+		mod.SourceData[domain.SourceDataDependencyURLs] = urls
+	}
+
 	if dlcs := dlcNames(resp); len(dlcs) > 0 {
 		mod.SourceData["dlc_dependencies"] = dlcs
 	}

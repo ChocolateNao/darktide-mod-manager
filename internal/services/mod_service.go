@@ -219,6 +219,9 @@ const (
 	// ResolutionUninstallModA / B uninstall the corresponding mod.
 	ResolutionUninstallModA
 	ResolutionUninstallModB
+	// ResolutionReorder moves a load-order report's dependency before the mod
+	// that needs it.
+	ResolutionReorder
 )
 
 // String renders the resolution for error messages and CLI output.
@@ -234,6 +237,8 @@ func (r ConflictResolution) String() string {
 		return "uninstall-mod-a"
 	case ResolutionUninstallModB:
 		return "uninstall-mod-b"
+	case ResolutionReorder:
+		return "reorder"
 	default:
 		return "unset"
 	}
@@ -259,6 +264,8 @@ func ParseConflictResolution(text string) (ConflictResolution, bool) {
 		return ResolutionUninstallModA, true
 	case "uninstall-mod-b":
 		return ResolutionUninstallModB, true
+	case "reorder":
+		return ResolutionReorder, true
 	default:
 		// ResolutionUnset is rejected downstream anyway, so accepting it here
 		// would only make ResolveConflict report a vaguer complaint.
