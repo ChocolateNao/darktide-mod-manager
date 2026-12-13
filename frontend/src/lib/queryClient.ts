@@ -10,12 +10,6 @@ import { BRIDGE_ERROR_CODES, BridgeError } from "@/types/errors";
  */
 export const BACKGROUND_REFETCH_MS = 60_000;
 
-/**
- * Update checks leave the app for every source, so they run on a slower floor
- * than local reads.
- */
-export const UPDATE_CHECK_MS = 5 * 60_000;
-
 /** Codes worth a second attempt: the backend was busy. */
 const TRANSIENT_CODES = new Set([
   "CACHE_CORRUPT",

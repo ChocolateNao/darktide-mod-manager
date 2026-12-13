@@ -1,14 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import * as api from "@/bridge/client";
-import { NO_REFETCH, queryKeys, UPDATE_CHECK_MS } from "@/lib/queryClient";
+import { NO_REFETCH, queryKeys } from "@/lib/queryClient";
 import { useActivityStore } from "@/stores/activity.store";
 import { useConfigStore } from "@/stores/config.store";
 import { useGamesStore } from "@/stores/games.store";
 import { useModsStore } from "@/stores/mods.store";
 import { useSharingStore } from "@/stores/sharing.store";
 import { useUiStore } from "@/stores/ui.store";
+import type { AutoUpdateConfig } from "@/types/domain";
 
 // One home per value: the store, so an event patch and a refetch land in the
 // same place. The ref keeps inline closures from looping "maximum update depth".
@@ -112,12 +113,38 @@ export function useCurrentGameQuery(enabled = true) {
   });
 }
 
+/** Milliseconds until the next automatic check; zero when one is due now. */
+function nextCheckAt(autoUpdate?: AutoUpdateConfig): number {
+  const last = Date.parse(autoUpdate?.lastCheck ?? "");
+  const interval = autoUpdate?.checkIntervalHours ?? 0;
+
+  if (interval <= 0 || Number.isNaN(last)) return 0;
+
+  return last + interval * 3_600_000;
+}
+
 /**
  * Conflicts are re-read after every mutating event through the invalidation
  * map in `bridge/events.ts`; caching them here keeps the banner from
  * re-probing on every render.
  */
 export function useModsQuery(enabled = true) {
+  const autoUpdate = useConfigStore((state) => state.config?.autoUpdate);
+  const nextCheck = nextCheckAt(autoUpdate);
+  const [clock, setClock] = useState(() => Date.now());
+  const due = nextCheck <= clock;
+
+  useEffect(() => {
+    if (nextCheck <= Date.now()) return;
+
+    const timer = setTimeout(
+      () => setClock(Date.now()),
+      nextCheck - Date.now()
+    );
+
+    return () => clearTimeout(timer);
+  }, [nextCheck]);
+
   const mods = useQuery({
     queryKey: queryKeys.mods(),
     queryFn: api.listMods,
@@ -130,9 +157,30 @@ export function useModsQuery(enabled = true) {
   });
   const updates = useQuery({
     queryKey: queryKeys.updates(),
-    queryFn: api.checkModUpdates,
-    enabled,
-    refetchInterval: UPDATE_CHECK_MS,
+    // The stamp is what makes the interval span sessions; a failed write leaves
+    // the check due rather than silently postponing it.
+    queryFn: async () => {
+      const found = await api.checkModUpdates();
+      const stamp = new Date().toISOString();
+
+      await api
+        .setConfigValue("auto_update.last_check", stamp)
+        .catch(() => undefined);
+
+      useConfigStore.getState().patchConfig((config) => ({
+        ...config,
+        autoUpdate: { ...config.autoUpdate, lastCheck: stamp },
+      }));
+
+      return found;
+    },
+    // Off means off, and a recent check keeps quiet across relaunches.
+    enabled: enabled && autoUpdate?.enabled === true && due,
+    // A failed check never writes a stamp, so it retries on the normal interval.
+    refetchInterval:
+      due && autoUpdate?.enabled === true
+        ? autoUpdate.checkIntervalHours * 3_600_000
+        : false,
   });
   const conflicts = useQuery({
     queryKey: queryKeys.conflicts(),
