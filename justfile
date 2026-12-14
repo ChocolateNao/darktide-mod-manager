@@ -1,8 +1,5 @@
-# Justfile for Darktide Mod Manager
-
 set shell := ["bash", "-uc"]
 
-# Development tasks
 # Start the Wails GUI dev server
 dev:
 	wails dev
@@ -26,7 +23,13 @@ test:
 test-race:
 	go test -race ./...
 
-# Frontend tasks
+# Regenerate the CLI golden transcripts in cmd/cli/commands/testdata
+golden:
+	go test ./cmd/cli/commands/ -update
+
+lint *args:
+	golangci-lint run {{args}}
+
 # Install frontend dependencies (pnpm)
 install-frontend:
 	cd frontend && pnpm ci
@@ -37,8 +40,8 @@ frontend-dev:
 	cd frontend && pnpm dev
 
 # Lint with eslint
-frontend-lint: install-frontend
-	cd frontend && pnpm lint
+frontend-lint *args: install-frontend
+	cd frontend && pnpm lint {{args}}
 
 # Run the vitest suite once
 frontend-test: install-frontend
