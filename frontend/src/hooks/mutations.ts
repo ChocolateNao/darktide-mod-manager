@@ -51,6 +51,34 @@ export function updateNeedsModPage(error: unknown): boolean {
   return MOD_PAGE_ERROR_CODES.has(api.toBridgeError(error).code);
 }
 
+/** The per-source reason an automatic download could not complete. */
+export function downloadFailureReason(
+  sourceId: string,
+  error: unknown
+): string {
+  const code = api.toBridgeError(error).code;
+
+  switch (sourceId) {
+    case "nexus":
+      if (code === "AUTH_FAILED")
+        return t("mods.downloadReason.nexus.authFailed");
+      if (code === "AUTH_REQUIRED") {
+        return t("mods.downloadReason.nexus.authRequired");
+      }
+      return t("mods.downloadReason.nexus.downloadFailed");
+    case "github":
+      if (code === "AUTH_FAILED") {
+        return t("mods.downloadReason.github.authFailed");
+      }
+      if (code === "AUTH_REQUIRED") {
+        return t("mods.downloadReason.github.authRequired");
+      }
+      return t("mods.downloadReason.github.downloadFailed");
+    default:
+      return t("mods.downloadReason.generic");
+  }
+}
+
 /** Opens the source page for a mod that could not be downloaded automatically. */
 function openModPage(sourceId: string, modId: string, pageUrl?: string): void {
   if (pageUrl) {

@@ -120,6 +120,18 @@ const messages = {
   "mods.openPage": "Open mod page",
   "mods.downloadFromNexus": "Download from the Nexus website",
   "mods.updateFailed": "The update failed",
+  "mods.updateFailedHint": "The automatic download failed. {reason}",
+  "mods.downloadReason.nexus.authRequired":
+    "Free Nexus Mods accounts can't download automatically. Get the file from the mod page.",
+  "mods.downloadReason.nexus.authFailed": "Nexus Mods rejected your API key.",
+  "mods.downloadReason.nexus.downloadFailed":
+    "Nexus Mods couldn't provide a download link.",
+  "mods.downloadReason.github.authRequired":
+    "GitHub needs a token to download this release.",
+  "mods.downloadReason.github.authFailed": "GitHub rejected your token.",
+  "mods.downloadReason.github.downloadFailed":
+    "GitHub couldn't provide a download for this release.",
+  "mods.downloadReason.generic": "The source couldn't provide the download.",
   "mods.checkUpdate": "Check for updates",
   "mods.checkingUpdate": "Checking for updates…",
   "mods.noUpdate": "No update available",

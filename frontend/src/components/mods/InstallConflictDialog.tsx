@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { AlertCircle, Copy } from "lucide-react";
 
 import * as api from "@/bridge/client";
 import { copyToClipboard, describeBridgeFailure } from "@/bridge/dialogs";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
+  downloadFailureReason,
   updateNeedsModPage,
   useImportLink,
   useInstallMod,
@@ -98,20 +99,27 @@ export function InstallConflictDialog() {
           </AlertDialogDescription>
         </AlertDialogHeader>
         {failureForPrompt !== null && (
-          <div className="flex min-w-0 flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
-            <span className="font-medium text-destructive">
+          <div
+            role="alert"
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+          >
+            <span className="flex items-center gap-1.5 font-medium text-destructive">
+              <AlertCircle className="size-3.5 shrink-0" />
               {t("mods.updateFailed")}
             </span>
+            <p className="text-muted-foreground">
+              {t("mods.updateFailedHint", {
+                reason: downloadFailureReason(
+                  pending?.sourceId ?? "",
+                  failureForPrompt
+                ),
+              })}
+            </p>
             <ErrorText
               message={describeBridgeFailure(failureForPrompt)}
               className="text-muted-foreground"
             />
             <div className="flex flex-wrap gap-2">
-              {updateNeedsModPage(failureForPrompt) && (
-                <Button size="sm" variant="outline" onClick={openModPage}>
-                  {t("mods.openPage")}
-                </Button>
-              )}
               <Button
                 size="sm"
                 variant="ghost"
@@ -133,6 +141,12 @@ export function InstallConflictDialog() {
           <AlertDialogCancel disabled={busy}>
             {t("common.cancel")}
           </AlertDialogCancel>
+          {failureForPrompt !== null &&
+            updateNeedsModPage(failureForPrompt) && (
+              <Button variant="outline" disabled={busy} onClick={openModPage}>
+                {t("mods.openPage")}
+              </Button>
+            )}
           <Button
             loading={busy}
             variant={direction === "downgrade" ? "destructive" : "default"}
@@ -170,7 +184,7 @@ export function InstallConflictDialog() {
               );
             }}
           >
-            {verbFor(direction)}
+            {failureForPrompt !== null ? t("common.retry") : verbFor(direction)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -12,7 +12,8 @@ const update = vi.hoisted(() => vi.fn());
 const importLink = vi.hoisted(() => vi.fn());
 const updatePending = vi.hoisted(() => ({ value: false }));
 
-vi.mock("@/hooks/mutations", () => ({
+vi.mock("@/hooks/mutations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/mutations")>()),
   updateNeedsModPage: (error: unknown) =>
     String(error).includes("DOWNLOAD_FAILED"),
   useImportLink: () => ({ isPending: false, mutate: importLink }),
@@ -29,12 +30,13 @@ const api = await import("@/bridge/client");
 
 function request(
   direction: "update" | "downgrade" | "reinstall",
-  mode: "update" | "replace" | "link"
+  mode: "update" | "replace" | "link",
+  sourceId = "nexus"
 ) {
   useInstallPromptStore.getState().request({
     mode,
     link: mode === "link" ? "nxm://darktide/mods/1/files/2" : undefined,
-    sourceId: "nexus",
+    sourceId,
     modId: "alpha",
     name: "Alpha",
     currentVersion: "1.0.0",
@@ -117,10 +119,57 @@ describe("InstallConflictDialog", () => {
     expect(
       screen.getByText("DOWNLOAD_FAILED: premium required")
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: t("common.retry") })
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: t("mods.openPage") }));
 
     expect(api.openModSource).toHaveBeenCalledWith("alpha", "source");
+  });
+
+  it("names the reason a Nexus download could not complete", async () => {
+    request("update", "update");
+    update.mockImplementation((_variables, options) => {
+      options?.onError?.(new Error("AUTH_REQUIRED: needs a key"));
+    });
+
+    const user = userEvent.setup();
+    render(<InstallConflictDialog />);
+
+    await user.click(
+      screen.getByRole("button", { name: t("mods.updateAction") })
+    );
+
+    expect(
+      await screen.findByText(
+        t("mods.updateFailedHint", {
+          reason: t("mods.downloadReason.nexus.authRequired"),
+        })
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("names the reason a GitHub download could not complete", async () => {
+    request("update", "update", "github");
+    update.mockImplementation((_variables, options) => {
+      options?.onError?.(new Error("AUTH_FAILED: bad token"));
+    });
+
+    const user = userEvent.setup();
+    render(<InstallConflictDialog />);
+
+    await user.click(
+      screen.getByRole("button", { name: t("mods.updateAction") })
+    );
+
+    expect(
+      await screen.findByText(
+        t("mods.updateFailedHint", {
+          reason: t("mods.downloadReason.github.authFailed"),
+        })
+      )
+    ).toBeInTheDocument();
   });
 
   it("renders a JSON body in the failure block", async () => {
