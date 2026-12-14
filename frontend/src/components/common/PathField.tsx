@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
-import { Check, Copy, FolderOpen } from "lucide-react";
+import { useCallback } from "react";
+import { FolderOpen } from "lucide-react";
 
 import {
-  copyToClipboard,
   pickDirectory,
   pickFile,
   revealPath,
 } from "@/bridge/dialogs";
+import { CopyButton } from "@/components/common/CopyButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notifyFailure } from "@/lib/errorToast";
@@ -40,8 +40,6 @@ export function PathField({
   disabled,
   id,
 }: PathFieldProps) {
-  const [copied, setCopied] = useState(false);
-
   const choose = useCallback(async () => {
     if (file) {
       const picked = await pickFile(value, patterns ?? []);
@@ -61,12 +59,6 @@ export function PathField({
     // every `domain.Config` path.
     onChange("");
   }, [onChange]);
-
-  const copy = useCallback(async () => {
-    await copyToClipboard(value);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  }, [value]);
 
   const reveal = useCallback(async () => {
     if (!value) return;
@@ -110,21 +102,12 @@ export function PathField({
       >
         <FolderOpen className="size-4 rotate-45" />
       </Button>
-      <Button
-        type="button"
+      <CopyButton
+        text={value}
         variant="outline"
         size="icon"
-        title={t("common.copy")}
-        aria-label={t("common.copy")}
-        disabled={disabled || !value}
-        onClick={() => void copy()}
-      >
-        {copied ? (
-          <Check className="size-4 text-success" />
-        ) : (
-          <Copy className="size-4" />
-        )}
-      </Button>
+        disabled={disabled}
+      />
       {!file && (
         <Button
           type="button"

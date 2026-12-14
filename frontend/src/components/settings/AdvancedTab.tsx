@@ -5,7 +5,8 @@ import { AlertTriangle, FolderOpen, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { copyToClipboard, revealPath } from "@/bridge/dialogs";
+import { revealPath } from "@/bridge/dialogs";
+import { CopyButton } from "@/components/common/CopyButton";
 import { FieldRow, FormSection } from "@/components/common/Surfaces";
 import {
   AlertDialog,
@@ -94,15 +95,12 @@ export function AdvancedTab() {
           <code className="truncate text-xs" data-selectable>
             {configPathValue}
           </code>
-          <Button
-            type="button"
-            size="sm"
+          <CopyButton
+            text={configPathValue}
+            label={t("common.copyPath")}
             variant="ghost"
-            disabled={!configPathValue}
-            onClick={() => void copyToClipboard(configPathValue)}
-          >
-            {t("common.copyPath")}
-          </Button>
+            size="sm"
+          />
           <Button
             type="button"
             size="sm"

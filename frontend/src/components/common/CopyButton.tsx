@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 
 import { copyToClipboard } from "@/bridge/dialogs";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,10 @@ interface CopyButtonProps {
   variant?: "outline" | "ghost" | "secondary" | "default";
   size?: "sm" | "icon";
   className?: string;
+  disabled?: boolean;
 }
+
+type CopyState = "idle" | "copied" | "failed";
 
 export function CopyButton({
   text,
@@ -26,21 +29,26 @@ export function CopyButton({
   variant = "outline",
   size = "sm",
   className,
+  disabled = false,
 }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
-    if (!(await copyToClipboard(text))) return;
-
-    setCopied(true);
+    const ok = await copyToClipboard(text);
+    setState(ok ? "copied" : "failed");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(false), 1600);
+    timer.current = window.setTimeout(() => setState("idle"), 1600);
   };
 
-  const caption = copied ? t("common.copied") : (label ?? t("common.copy"));
+  const caption =
+    state === "copied"
+      ? t("common.copied")
+      : state === "failed"
+        ? t("common.copyFailed")
+        : (label ?? t("common.copy"));
 
   return (
     <Button
@@ -48,12 +56,14 @@ export function CopyButton({
       variant={variant}
       size={size}
       onClick={copy}
-      disabled={!text}
+      disabled={disabled || !text}
       aria-label={caption}
       className={cn(size === "sm" && "gap-1.5", className)}
     >
-      {copied ? (
+      {state === "copied" ? (
         <Check className="size-3.5 text-success" />
+      ) : state === "failed" ? (
+        <X className="size-3.5 text-destructive" />
       ) : (
         <Copy className="size-3.5" />
       )}

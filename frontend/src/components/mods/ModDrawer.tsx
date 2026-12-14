@@ -1,6 +1,5 @@
 import { type ReactNode, useMemo } from "react";
 import {
-  Copy,
   ExternalLink,
   FileCode2,
   FileText,
@@ -10,7 +9,8 @@ import {
 import { toast } from "sonner";
 
 import * as api from "@/bridge/client";
-import { copyToClipboard, revealPath } from "@/bridge/dialogs";
+import { revealPath } from "@/bridge/dialogs";
+import { CopyButton } from "@/components/common/CopyButton";
 import { EmptyState, LoadingState } from "@/components/common/Surfaces";
 import { ModHooksEditor } from "@/components/mods/ModHooksEditor";
 import { Badge } from "@/components/ui/badge";
@@ -342,14 +342,11 @@ function SourceTab({ mod }: SourceTabProps) {
               <ExternalLink className="size-4" />
               {t("mods.source.open")}
             </Button>
-            <Button
-              size="icon"
+            <CopyButton
+              text={row.url ?? ""}
               variant="ghost"
-              aria-label={t("common.copy")}
-              onClick={() => void copyToClipboard(row.url ?? "")}
-            >
-              <Copy className="size-4" />
-            </Button>
+              size="icon"
+            />
           </div>
         ))
       )}
@@ -374,13 +371,12 @@ function FilesTab({ mod }: FilesTabProps) {
   return (
     <div className="flex flex-col gap-3 pb-4">
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
+        <CopyButton
+          text={mod.localPath}
+          label={t("common.copyPath")}
           variant="secondary"
-          onClick={() => void copyToClipboard(mod.localPath)}
-        >
-          {t("common.copyPath")}
-        </Button>
+          size="sm"
+        />
         <Button
           size="sm"
           variant="secondary"

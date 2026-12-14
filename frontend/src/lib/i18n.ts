@@ -37,6 +37,7 @@ const messages = {
   "common.copy": "Copy",
   "common.copyPath": "Copy path",
   "common.copied": "Copied",
+  "common.copyFailed": "Copy failed",
   "common.reveal": "Show in folder",
   "common.remove": "Remove",
   "common.add": "Add",

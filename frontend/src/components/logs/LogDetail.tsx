@@ -1,6 +1,5 @@
-import { copyToClipboard } from "@/bridge/dialogs";
+import { CopyButton } from "@/components/common/CopyButton";
 import { Hint } from "@/components/common/Surfaces";
-import { Button } from "@/components/ui/button";
 import { formatDateTime, logFeature } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { LogLine } from "@/types/domain";
@@ -94,14 +93,12 @@ export function LogDetail({ line }: LogDetailProps) {
         </div>
       ) : null}
 
-      <Button
+      <CopyButton
+        text={line.message}
         variant="outline"
         size="sm"
         className="self-start"
-        onClick={() => void copyToClipboard(line.message)}
-      >
-        {t("common.copy")}
-      </Button>
+      />
 
       <span className="text-xs text-muted-foreground">
         {formatDateTime(new Date(line.timestamp))}
