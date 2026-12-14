@@ -1578,6 +1578,7 @@ func TestResolveConflictRefusesToReorderADependencyCycle(t *testing.T) {
 	alpha.Dependencies = []string{"beta"}
 	beta := conflictMod("beta")
 	beta.Dependencies = []string{"alpha"}
+
 	h.index.put(&alpha)
 	h.index.put(&beta)
 	h.index.setOrder([]string{"alpha", "beta"})
@@ -1641,6 +1642,7 @@ func TestReorderBeforeDependencyRefusesWhatItCannotArrange(t *testing.T) {
 			build: func(h *harness) *domain.ConflictReport {
 				h.index.putValue(dependent)
 				h.index.putValue(dependency)
+
 				return report(&dependent, &dependency, domain.ConflictLoadOrder)
 			},
 			want: appErrors.ErrCodeNotFound,
@@ -1651,6 +1653,7 @@ func TestReorderBeforeDependencyRefusesWhatItCannotArrange(t *testing.T) {
 				h.index.putValue(dependent)
 				h.index.putValue(dependency)
 				h.index.setOrder([]string{"dependency"})
+
 				return report(&dependent, &dependency, domain.ConflictLoadOrder)
 			},
 			want: appErrors.ErrCodeNotFound,
