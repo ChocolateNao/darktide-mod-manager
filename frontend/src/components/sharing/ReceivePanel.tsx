@@ -6,7 +6,7 @@ import { PreviewPanel } from "./PreviewPanel";
 import { CopyButton, LongValue } from "@/components/common/CopyButton";
 import { ErrorNote, Hint } from "@/components/common/Surfaces";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import {
   useAcceptShare,
   useAwaitShare,
@@ -108,7 +108,12 @@ export function ReceivePanel({ session }: ReceivePanelProps) {
     <div className="flex flex-col gap-3">
       {answerLink ? (
         <div className="flex flex-col gap-1.5">
-          <LongValue text={answerLink} />
+          <details className="rounded-md border px-3 py-2">
+            <summary className="cursor-pointer text-xs text-muted-foreground">
+              {t("share.showLink")}
+            </summary>
+            <LongValue text={answerLink} className="mt-2" />
+          </details>
           <CopyButton
             text={answerLink}
             label={t("share.copyAnswer")}
@@ -120,14 +125,17 @@ export function ReceivePanel({ session }: ReceivePanelProps) {
 
       {!settled && !preview ? (
         <>
-          <Textarea
-            value={link}
-            onChange={(event) => setLink(event.target.value)}
-            placeholder={t("share.pasteOffer")}
-            className="min-h-24 font-mono text-xs"
-            aria-invalid={linkError !== null}
-            aria-label={t("share.pasteOffer")}
-          />
+          <label className="flex flex-col gap-1.5" htmlFor="receive-offer-link">
+            <span className="text-sm">{t("share.pasteOfferLabel")}</span>
+            <Input
+              id="receive-offer-link"
+              value={link}
+              onChange={(event) => setLink(event.target.value)}
+              placeholder={t("share.pasteOffer")}
+              className="font-mono text-xs"
+              aria-invalid={linkError !== null}
+            />
+          </label>
           {linkError ? (
             <p className="text-xs text-destructive">{linkError}</p>
           ) : null}

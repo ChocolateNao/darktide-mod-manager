@@ -473,6 +473,9 @@ export namespace domain {
 	    turn_relays?: string[];
 	    expiry_days: number;
 	    chunk_size_kb?: number;
+	    gather_timeout_seconds?: number;
+	    disable_multicast_dns: boolean;
+	    disable_default_stun: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new P2PSharingConfig(source);
@@ -484,6 +487,9 @@ export namespace domain {
 	        this.turn_relays = source["turn_relays"];
 	        this.expiry_days = source["expiry_days"];
 	        this.chunk_size_kb = source["chunk_size_kb"];
+	        this.gather_timeout_seconds = source["gather_timeout_seconds"];
+	        this.disable_multicast_dns = source["disable_multicast_dns"];
+	        this.disable_default_stun = source["disable_default_stun"];
 	    }
 	}
 	export class SharingConfig {

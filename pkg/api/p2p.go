@@ -130,6 +130,17 @@ func (c *Client) SendP2PShare(ctx context.Context, offerID string, answerLink st
 	return service.SendShare(ctx, offerID, answerLink)
 }
 
+// ValidateAnswerP2PShare checks an answer link against one offer without
+// connecting, so the sender's paste field can report validity as the user types.
+func (c *Client) ValidateAnswerP2PShare(ctx context.Context, offerID, answerLink string) error {
+	service, err := c.p2pService()
+	if err != nil {
+		return err
+	}
+
+	return service.ValidateAnswerLink(ctx, offerID, answerLink)
+}
+
 // AwaitP2PShare receives a share the recipient accepted and blocks until it has
 // finished verifying every archive, or the context ends.
 func (c *Client) AwaitP2PShare(ctx context.Context, offerID string) error {

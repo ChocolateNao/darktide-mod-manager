@@ -460,8 +460,11 @@ func p2pConfig(cfg *domain.Config) *services.P2PShareConfig {
 	servers := []string(nil)
 
 	var (
-		expiry    time.Duration
-		chunkSize int
+		expiry              time.Duration
+		chunkSize           int
+		gatherTimeout       time.Duration
+		disableDefaultSTUN  bool
+		disableMulticastDNS bool
 	)
 
 	if cfg != nil {
@@ -478,14 +481,26 @@ func p2pConfig(cfg *domain.Config) *services.P2PShareConfig {
 		if cfg.Sharing.P2P.ChunkSizeKB > 0 {
 			chunkSize = cfg.Sharing.P2P.ChunkSizeKB * 1024
 		}
+
+		if cfg.Sharing.P2P.GatherTimeoutSeconds > 0 {
+			gatherTimeout = time.Duration(cfg.Sharing.P2P.GatherTimeoutSeconds) * time.Second
+		}
+
+		disableDefaultSTUN = cfg.Sharing.P2P.DisableDefaultSTUN
+		disableMulticastDNS = cfg.Sharing.P2P.DisableMulticastDNS
 	}
 
-	servers = append(servers, p2p.DefaultSTUNServers()...)
+	if !disableDefaultSTUN {
+		servers = append(servers, p2p.DefaultSTUNServers()...)
+	}
 
 	return &services.P2PShareConfig{
 		Peer: p2p.Config{
-			STUNServers: servers,
-			ChunkSize:   chunkSize,
+			STUNServers:         servers,
+			ChunkSize:           chunkSize,
+			GatherTimeout:       gatherTimeout,
+			DisableDefaultSTUN:  disableDefaultSTUN,
+			DisableMulticastDNS: disableMulticastDNS,
 			// pion narrates its internals loudly enough to bury CLI output — "RTP stream is already
 			// closed" is normal teardown — so the adapter writes into the one process logger; the
 			// noise costs nothing until somebody lowers the level.

@@ -93,6 +93,9 @@ const p2pSharingWireSchema = z.object({
   turn_relays: textList,
   expiry_days: z.number().int().default(7),
   chunk_size_kb: z.number().int().nullish(),
+  gather_timeout_seconds: z.number().int().nullish(),
+  disable_multicast_dns: z.boolean().default(false),
+  disable_default_stun: z.boolean().default(false),
 });
 
 const sharingWireSchema = z.object({ p2p: p2pSharingWireSchema });

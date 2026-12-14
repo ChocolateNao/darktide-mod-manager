@@ -213,6 +213,26 @@ func (c *P2PShareCommands) SendShare(offerID string, answerLink string) error {
 	return nil
 }
 
+// ValidateAnswerShare checks an answer link against one offer without
+// connecting, so the sender's paste field reports validity as the user types.
+func (c *P2PShareCommands) ValidateAnswerShare(offerID string, answerLink string) error {
+	client, ctx, cancel, err := c.ready()
+	if err != nil {
+		return err
+	}
+	defer cancel()
+
+	if err := client.ValidateAnswerP2PShare(
+		ctx,
+		strings.TrimSpace(offerID),
+		strings.TrimSpace(answerLink),
+	); err != nil {
+		return c.fail(err, "check the answer link")
+	}
+
+	return nil
+}
+
 // AwaitShare receives a share the user accepted, verifying every archive's
 // hash before reporting success.
 func (c *P2PShareCommands) AwaitShare(offerID string) error {

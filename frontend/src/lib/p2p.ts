@@ -72,8 +72,8 @@ export function normaliseShareLink(
   if (trimmed === "") return null;
 
   if (trimmed.toLowerCase().startsWith("dmm:")) {
-    // `dmm share p2p` prints `dmm:p2p/…` slashless and a paste keeps the
-    // slashes; both name the same offer, so the scheme is canonicalised.
+    // A paste may drop the slashes or a trailing segment; both name the same
+    // offer, so the scheme is canonicalised.
     const canonical = trimmed.replace(/^dmm:\/*/i, "dmm://");
     return canonical.startsWith(prefix) ? canonical : null;
   }

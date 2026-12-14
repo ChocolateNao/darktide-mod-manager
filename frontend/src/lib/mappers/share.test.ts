@@ -38,7 +38,7 @@ const sessionWire = {
   expires_at: null,
   state: "transferring",
   fail_reason: "",
-  link: "dmm://p2p/v1/abc",
+  link: "dmm://share/p2p/offer/v1/abc",
   offer_id: "offer-1",
   role: "sender",
   game_id: "darktide",
@@ -101,7 +101,7 @@ describe("share mappers", () => {
   it("maps the sender's offer link", () => {
     const link = mapShareLink({
       created_at: "2026-10-15T09:00:00Z",
-      link: "dmm://p2p/v1/abc",
+      link: "dmm://share/p2p/offer/v1/abc",
       sender: "andre",
       offer: {
         c: "2026-10-15T09:00:00Z",
@@ -123,12 +123,12 @@ describe("share mappers", () => {
   it("maps the recipient's answer link", () => {
     const answer = mapAnswerLink({
       created_at: "2026-10-15T09:10:00Z",
-      link: "dmm://p2pa/v1/xyz",
+      link: "dmm://share/p2p/answer/v1/xyz",
       offer_id: "offer-1",
       receiver: "sam",
     });
 
-    expect(answer.link).toBe("dmm://p2pa/v1/xyz");
+    expect(answer.link).toBe("dmm://share/p2p/answer/v1/xyz");
     expect(answer.offerId).toBe("offer-1");
     expect(answer.receiver).toBe("sam");
   });

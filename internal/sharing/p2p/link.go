@@ -20,9 +20,9 @@ import (
 // offer and answer prefixes name a peer, not a provider.
 const (
 	// OfferLinkPrefix is the scheme of a sender's published link.
-	OfferLinkPrefix = "dmm://p2p/v1/"
+	OfferLinkPrefix = "dmm://share/p2p/offer/v1/"
 	// AnswerLinkPrefix is the scheme of a recipient's reply.
-	AnswerLinkPrefix = "dmm://p2pa/v1/"
+	AnswerLinkPrefix = "dmm://share/p2p/answer/v1/"
 )
 
 // linkSecretBytes sizes the capability secret that travels in the link. Chosen

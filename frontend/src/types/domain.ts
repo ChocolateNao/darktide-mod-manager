@@ -289,6 +289,9 @@ export interface P2PSharingConfig {
   turnRelays: string[];
   expiryDays: number;
   chunkSizeKb?: number;
+  gatherTimeoutSeconds?: number;
+  disableMulticastDns: boolean;
+  disableDefaultStun: boolean;
 }
 
 export interface SharingConfig {

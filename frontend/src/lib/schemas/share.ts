@@ -3,8 +3,8 @@ import { z } from "zod";
 import { modSourceLinkWireSchema } from "./mod";
 import { int, optionalText, textList, wireDate } from "./shared";
 
-export const P2P_OFFER_PREFIX = "dmm://p2p/";
-export const P2P_ANSWER_PREFIX = "dmm://p2pa/";
+export const P2P_OFFER_PREFIX = "dmm://share/p2p/offer/v1/";
+export const P2P_ANSWER_PREFIX = "dmm://share/p2p/answer/v1/";
 
 export const packedModWireSchema = z.object({
   id: z.string(),

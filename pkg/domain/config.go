@@ -163,6 +163,15 @@ type P2PSharingConfig struct {
 	// ChunkSizeKB overrides the data channel chunk size, in kilobytes. Zero
 	// keeps the protocol default.
 	ChunkSizeKB int `json:"chunk_size_kb,omitempty"`
+	// GatherTimeoutSeconds bounds how long a new share waits for the network to
+	// gather candidate addresses. Zero keeps the protocol default.
+	GatherTimeoutSeconds int `json:"gather_timeout_seconds,omitempty"`
+	// DisableMulticastDNS skips mDNS host candidates, which can stall gathering
+	// on networks that block multicast.
+	DisableMulticastDNS bool `json:"disable_multicast_dns"`
+	// DisableDefaultSTUN turns off the built-in public STUN fallback. Set it
+	// only when STUNServers or TURNRelays already name a working server.
+	DisableDefaultSTUN bool `json:"disable_default_stun"`
 }
 
 // SourceConfig is the per-source configuration block.

@@ -46,13 +46,18 @@ import {
   mapSessions,
   mapShareLink,
 } from "@/lib/mappers/share";
-import { toWireHooks, toWireSearchQuery } from "@/lib/mappers/toWire";
+import {
+  toWireConfig,
+  toWireHooks,
+  toWireSearchQuery,
+} from "@/lib/mappers/toWire";
 import { defaultPathsWireSchema } from "@/lib/schemas/config";
 import {
   droppedPathResultWireSchema,
   modHooksWireSchema,
 } from "@/lib/schemas/mod";
 import type {
+  AppConfig,
   ConflictResolution,
   GameInstallation,
   ModHooks,
@@ -428,8 +433,8 @@ export const defaultPaths = () =>
     (raw) => defaultPathsWireSchema.parse(raw)
   );
 
-export const updateConfig = (config: unknown) =>
-  invoke(() => ConfigCommands.UpdateConfig(config as never), ignoreVoid);
+export const updateConfig = (config: AppConfig) =>
+  invoke(() => ConfigCommands.UpdateConfig(toWireConfig(config) as never), ignoreVoid);
 
 export const getConfigValue = (key: string) =>
   invoke(
@@ -499,6 +504,12 @@ export const awaitRejectedShare = (offerId: string) =>
 
 export const sendShare = (offerId: string, answerLink: string) =>
   invoke(() => P2PShareCommands.SendShare(offerId, answerLink), ignoreVoid);
+
+export const validateAnswerLink = (offerId: string, answerLink: string) =>
+  invoke(
+    () => P2PShareCommands.ValidateAnswerShare(offerId, answerLink),
+    ignoreVoid
+  );
 
 export const awaitShare = (offerId: string) =>
   invoke(() => P2PShareCommands.AwaitShare(offerId), ignoreVoid);

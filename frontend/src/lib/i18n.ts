@@ -430,12 +430,14 @@ const messages = {
   "share.offerCopied": "Offer link copied",
   "share.awaitingAnswer": "Waiting for the other side to answer",
   "share.answerPlaceholder": "Paste the answer link you were sent back",
+  "share.answerLabel": "Paste the answer link",
   "share.answerHint":
     "The recipient gets an answer link whether they accept or decline. Either way it has to come back here.",
   "share.sendFiles": "Send the files",
   "share.sending": "Sending",
   "share.receiving": "Receiving",
   "share.pasteOffer": "Offer link",
+  "share.pasteOfferLabel": "Paste the offer link",
   "share.previewOffer": "Preview",
   "share.linkInvalid": "That is not a share link this manager can read.",
   "share.accept": "Accept",
@@ -475,6 +477,10 @@ const messages = {
   "share.bothEndsHint":
     "Both ends have to stay running: a peer connection cannot be restored from a stored link.",
   "share.answerInvalid": "That is not an answer link.",
+  "share.answerValid": "The link is valid.",
+  "share.answerMismatch": "That answer doesn't match this offer.",
+  "share.answerChecking": "Checking…",
+  "share.showLink": "Show link",
   "share.expiresIn": "Expires in {time}",
 
   "share.state.created": "Created",
@@ -547,6 +553,15 @@ const messages = {
     "A relay forwards every byte in cleartext to itself, so leave this empty unless a transfer will not connect otherwise.",
   "settings.sharing.expiry": "Default link lifetime (days)",
   "settings.sharing.chunk": "Chunk size (KB)",
+  "settings.sharing.gatherTimeout": "Address gathering timeout (seconds)",
+  "settings.sharing.gatherTimeoutHint":
+    "How long a new share waits to gather network addresses. Lower it to create shares faster on a fast, reliable network; zero keeps the default.",
+  "settings.sharing.disableMulticastDns": "Disable mDNS candidates",
+  "settings.sharing.disableMulticastDnsHint":
+    "Skip local network discovery. Speeds up sharing where multicast is blocked, at the cost of LAN-only peers.",
+  "settings.sharing.disableDefaultStun": "Disable the default STUN server",
+  "settings.sharing.disableDefaultStunHint":
+    "Stop using the built-in public STUN fallback. Turn this on only when you provide your own STUN or TURN servers.",
   "settings.sources.apiKey": "API key",
   "settings.sources.apiKeyStored":
     "A key is stored. Type a new one to replace it.",

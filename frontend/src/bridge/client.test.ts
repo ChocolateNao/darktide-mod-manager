@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { hookPhases } from "@/lib/schemas/mod";
-import type { ModHooks } from "@/types/domain";
+import type { AppConfig, ModHooks } from "@/types/domain";
 
 type Stub = ReturnType<typeof vi.fn>;
 
@@ -186,6 +186,8 @@ vi.mock("wailsjs/go/commands/P2PShareCommands", () => ({
     stubFor("P2PShareCommands", "RejectShare")(...rest),
   SendShare: (...rest: unknown[]) =>
     stubFor("P2PShareCommands", "SendShare")(...rest),
+  ValidateAnswerShare: (...rest: unknown[]) =>
+    stubFor("P2PShareCommands", "ValidateAnswerShare")(...rest),
 }));
 vi.mock("wailsjs/go/commands/PathCommands", () => ({
   ChooseDirectory: (...rest: unknown[]) =>
@@ -251,6 +253,55 @@ const emptyHooks = (): ModHooks =>
     hookPhases.map((phase) => [phase, []])
   ) as unknown as ModHooks;
 
+const minimalConfig = (): AppConfig => ({
+  hooks: {
+    permissions: {
+      default: {
+        fsRead: true,
+        fsWrite: false,
+        configRead: true,
+        configWrite: false,
+        storageRead: true,
+        envRead: false,
+      },
+      games: {},
+      mods: {},
+    },
+    defaultTimeout: "10s",
+    maxTimeout: "30s",
+  },
+  sources: {},
+  games: {},
+  activeGame: "darktide",
+  ui: { theme: "system", language: "en", compactMode: false },
+  advanced: { enableExperimental: false },
+  storage: { path: "", backupRetentionDays: 7 },
+  autoUpdate: {
+    notifyOnUpdate: true,
+    enabled: false,
+    checkIntervalHours: 24,
+    downloadAutomatically: false,
+  },
+  cache: { path: "", maxSizeGb: 5, maxAgeDays: 30, verifyHashes: true },
+  sharing: {
+    p2p: {
+      stunServers: [],
+      turnRelays: [],
+      expiryDays: 0,
+      disableMulticastDns: false,
+      disableDefaultStun: false,
+    },
+  },
+  logging: {
+    level: "info",
+    maxSizeMb: 10,
+    maxBackups: 5,
+    maxAgeDays: 30,
+    compress: true,
+  },
+  security: { allowActionCommands: true },
+});
+
 const wrappers: Record<string, [string, string, unknown[]]> = {
   listMods: ["ModCommands", "ListMods", []],
   getMod: ["ModCommands", "GetMod", ["mod-1"]],
@@ -310,7 +361,6 @@ const wrappers: Record<string, [string, string, unknown[]]> = {
   pruneWithDefaults: ["CacheCommands", "PruneWithDefaults", []],
   cacheRoot: ["CacheCommands", "CacheRoot", []],
   getConfig: ["ConfigCommands", "GetConfig", []],
-  updateConfig: ["ConfigCommands", "UpdateConfig", [emptyHooks()]],
   getConfigValue: ["ConfigCommands", "GetConfigValue", ["logging.level"]],
   setConfigValue: [
     "ConfigCommands",
@@ -335,7 +385,12 @@ const wrappers: Record<string, [string, string, unknown[]]> = {
     ["dmm://p2p/x", "no thanks"],
   ],
   awaitRejectedShare: ["P2PShareCommands", "AwaitRejectedShare", ["offer-1"]],
-  sendShare: ["P2PShareCommands", "SendShare", ["offer-1", "dmm://p2pa/y"]],
+  sendShare: ["P2PShareCommands", "SendShare", ["offer-1", "dmm://share/p2p/answer/v1/y"]],
+  validateAnswerLink: [
+    "P2PShareCommands",
+    "ValidateAnswerShare",
+    ["offer-1", "dmm://share/p2p/answer/v1/y"],
+  ],
   awaitShare: ["P2PShareCommands", "AwaitShare", ["offer-1"]],
   installShare: ["P2PShareCommands", "InstallShare", ["offer-1", true]],
   getShareSession: ["P2PShareCommands", "GetShareSession", ["offer-1"]],
@@ -409,6 +464,23 @@ describe("bridge client", () => {
       });
     });
   }
+
+  it("maps the whole config to snake_case before updating", async () => {
+    const api = await import("./client");
+    const stub = stubFor("ConfigCommands", "UpdateConfig");
+    stub.mockClear();
+
+    await expect(api.updateConfig(minimalConfig())).rejects.toThrow("wails stub");
+
+    expect(stub).toHaveBeenCalledTimes(1);
+    const posted = stub.mock.calls[0][0] as {
+      sharing: { p2p: Record<string, unknown> };
+      hooks: { permissions: { default: Record<string, unknown> } };
+    };
+    expect(posted.sharing.p2p.disable_default_stun).toBe(false);
+    expect(posted.sharing.p2p.disable_multicast_dns).toBe(false);
+    expect(posted.hooks.permissions.default.fs_read).toBe(true);
+  });
 
   it("turns a Go error into a BridgeError", async () => {
     const api = await import("./client");

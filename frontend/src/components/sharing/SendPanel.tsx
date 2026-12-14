@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Hourglass, Send, X } from "lucide-react";
 
+import * as api from "@/bridge/client";
 import { CopyButton, LongValue } from "@/components/common/CopyButton";
 import { Hint } from "@/components/common/Surfaces";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import {
   useAwaitRejectedShare,
   useCancelShare,
@@ -34,6 +35,9 @@ export function SendPanel({ session, link }: SendPanelProps) {
 
   const [answer, setAnswer] = useState("");
   const [answerError, setAnswerError] = useState<string | null>(null);
+  const [answerStatus, setAnswerStatus] = useState<
+    "valid" | "invalid" | "mismatch" | "checking" | null
+  >(null);
 
   const setDraftAnswerLink = useSharingStore(
     (state) => state.setDraftAnswerLink
@@ -59,6 +63,37 @@ export function SendPanel({ session, link }: SendPanelProps) {
     // identity on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offerId]);
+
+  // Live answer validation, debounced: a wrong-kind link fails locally, a
+  // well-formed one is checked against the offer without connecting.
+  useEffect(() => {
+    const trimmed = answer.trim();
+    if (!offerId || trimmed === "") {
+      setAnswerStatus(null);
+      return;
+    }
+    if (!isAnswerLink(trimmed)) {
+      setAnswerStatus("invalid");
+      return;
+    }
+
+    setAnswerStatus("checking");
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void api
+        .validateAnswerLink(offerId, trimmed)
+        .then(() => {
+          if (!cancelled) setAnswerStatus("valid");
+        })
+        .catch(() => {
+          if (!cancelled) setAnswerStatus("mismatch");
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [answer, offerId]);
 
   if (!link) {
     return <Hint>{t("share.nothingToSend")}</Hint>;
@@ -99,7 +134,12 @@ export function SendPanel({ session, link }: SendPanelProps) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <LongValue text={link} />
+        <details className="rounded-md border px-3 py-2">
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            {t("share.showLink")}
+          </summary>
+          <LongValue text={link} className="mt-2" />
+        </details>
         <CopyButton
           text={link}
           label={t("share.copyOffer")}
@@ -108,16 +148,29 @@ export function SendPanel({ session, link }: SendPanelProps) {
         />
       </div>
 
-      <Textarea
-        value={answer}
-        onChange={(event) => setAnswer(event.target.value)}
-        placeholder={t("share.answerPlaceholder")}
-        className="min-h-20 font-mono text-xs"
-        aria-invalid={answerError !== null}
-        aria-label={t("share.answerPlaceholder")}
-      />
+      <label className="flex flex-col gap-1.5" htmlFor="send-answer-link">
+        <span className="text-sm">{t("share.answerLabel")}</span>
+        <Input
+          id="send-answer-link"
+          value={answer}
+          onChange={(event) => setAnswer(event.target.value)}
+          placeholder={t("share.answerPlaceholder")}
+          className="font-mono text-xs"
+          aria-invalid={answerError !== null}
+        />
+      </label>
       {answerError ? (
         <p className="text-xs text-destructive">{answerError}</p>
+      ) : answerStatus === "valid" ? (
+        <p className="text-xs text-success">{t("share.answerValid")}</p>
+      ) : answerStatus === "checking" ? (
+        <p className="text-xs text-muted-foreground">
+          {t("share.answerChecking")}
+        </p>
+      ) : answerStatus === "mismatch" ? (
+        <p className="text-xs text-destructive">{t("share.answerMismatch")}</p>
+      ) : answerStatus === "invalid" ? (
+        <p className="text-xs text-destructive">{t("share.answerInvalid")}</p>
       ) : null}
 
       <div className="flex items-center gap-2">

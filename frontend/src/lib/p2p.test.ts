@@ -86,7 +86,9 @@ describe("normaliseShareLink", () => {
       `${P2P_OFFER_PREFIX}abc123`
     );
     expect(normaliseShareLink("abc123")).toBe(`${P2P_OFFER_PREFIX}abc123`);
-    expect(normaliseShareLink(`dmm:p2p/abc`)).toBe(`${P2P_OFFER_PREFIX}abc`);
+    expect(normaliseShareLink(`dmm:share/p2p/offer/v1/abc`)).toBe(
+      `${P2P_OFFER_PREFIX}abc`
+    );
   });
 
   it("refuses a link of the wrong kind, not sending it to the backend", () => {

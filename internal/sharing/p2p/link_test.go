@@ -284,7 +284,7 @@ func TestOpenOfferRefusesAWrongSecret(t *testing.T) {
 	require.NoError(t, err, "generate secret: %v", err)
 
 	// Swap in a different secret segment, keeping the sealed token intact.
-	forged := p2p.OfferLinkPrefix + other + "/" + strings.SplitN(link.Link, "/", 6)[5]
+	forged := p2p.OfferLinkPrefix + other + "/" + strings.SplitN(link.Link, "/", 8)[7]
 
 	_, err = p2p.OpenOffer(forged)
 	require.Error(t, err, "a link sealed under another secret was accepted")
@@ -297,7 +297,7 @@ func TestOpenOfferRefusesATamperedPayload(t *testing.T) {
 	link, err := p2p.LinkOffer(sampleOffer(), "v=0")
 	require.NoError(t, err, "link: %v", err)
 
-	token := []byte(strings.SplitN(link.Link, "/", 6)[5])
+	token := []byte(strings.SplitN(link.Link, "/", 8)[7])
 	token[len(token)-1] ^= 0x01
 
 	forged := p2p.OfferLinkPrefix + link.Secret + "/" + string(token)

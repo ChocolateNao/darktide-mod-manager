@@ -42,6 +42,17 @@ export function PreviewPanel({
 }: PreviewPanelProps) {
   const [reason, setReason] = useState("");
 
+  // A `SharedMod` names its archives, not its mod id; join through the file list
+  // so a source button can name the mod it opens.
+  const fileByArchive = new Map(preview.files.map((file) => [file.name, file]));
+  const modNameById = new Map<string, string>();
+  for (const mod of preview.mods) {
+    for (const archive of mod.fileIds) {
+      const file = fileByArchive.get(archive);
+      if (file?.modId) modNameById.set(file.modId, mod.name);
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-col gap-3">
       {error ? <ErrorNote error={error} /> : null}
@@ -103,7 +114,7 @@ export function PreviewPanel({
         </details>
       ) : null}
 
-      {/* A `SharedMod` carries no mod id, so the two lists cannot be joined. */}
+      {/* A `SharedMod` carries no mod id, so the two lists are joined through the file list. */}
       {preview.sourceLinks.length > 0 ? (
         <div className="flex flex-col gap-1.5 rounded-md border px-3 py-2">
           <p className="text-xs font-medium">{t("share.alternatives")}</p>
@@ -111,7 +122,7 @@ export function PreviewPanel({
             <SourceFallbackButtons
               key={link.modId}
               link={link}
-              modName={link.modId}
+              modName={modNameById.get(link.modId) ?? link.modId}
             />
           ))}
         </div>

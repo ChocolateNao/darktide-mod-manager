@@ -77,3 +77,7 @@ export function Stopped() {
 export function Timeout() {
   return window['go']['commands']['P2PShareCommands']['Timeout']();
 }
+
+export function ValidateAnswerShare(arg1, arg2) {
+  return window['go']['commands']['P2PShareCommands']['ValidateAnswerShare'](arg1, arg2);
+}

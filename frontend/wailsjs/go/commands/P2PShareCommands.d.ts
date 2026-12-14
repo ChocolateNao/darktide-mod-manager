@@ -41,3 +41,5 @@ export function Shutdown():Promise<void>;
 export function Stopped():Promise<boolean>;
 
 export function Timeout():Promise<time.Duration>;
+
+export function ValidateAnswerShare(arg1:string,arg2:string):Promise<void>;

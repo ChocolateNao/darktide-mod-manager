@@ -628,6 +628,37 @@ func (s *P2PShareService) SendShare(ctx context.Context, offerID, answerLink str
 	return nil
 }
 
+// ValidateAnswerLink checks an answer link against one offer without connecting.
+// The sender's paste field calls this as the user types, so it stays cheap: it
+// decrypts the link and compares the offer id, nothing over the network.
+func (s *P2PShareService) ValidateAnswerLink(_ context.Context, offerID, answerLink string) error {
+	if s == nil {
+		return appErrors.ErrInvalidArgument
+	}
+
+	rec, err := s.store.load(offerID)
+	if err != nil {
+		return err
+	}
+
+	if rec.role != p2pRoleSender {
+		return appErrors.New(appErrors.ErrCodeInvalidArgument,
+			"share %s is a recipient session, not a sender session", offerID)
+	}
+
+	answer, err := p2p.OpenAnswer(answerLink)
+	if err != nil {
+		return appErrors.Wrap(err, appErrors.ErrCodeShareInvalid, "open the answer link")
+	}
+
+	if answer.OfferID != rec.offerID {
+		return appErrors.New(appErrors.ErrCodeShareInvalid,
+			"answer link is for offer %s, this share is %s", answer.OfferID, rec.offerID)
+	}
+
+	return nil
+}
+
 // AwaitShare receives a share the recipient accepted and blocks until the transfer
 // ends. Every archive is verified against the offer's hashes before this returns,
 // so a nil error means the staged bytes are the bytes the sender promised.
@@ -1547,7 +1578,15 @@ func (s *p2pSessionStore) remove(offerID string, removeFiles bool) {
 
 	s.mu.Unlock()
 
-	if !ok || !removeFiles || rec.stageDir == "" {
+	if !ok {
+		return
+	}
+
+	// Close the peer here so every path that drops a session releases its
+	// connection; a discarded share kept reading on its sockets after the fact.
+	_ = rec.peer.Close()
+
+	if !removeFiles || rec.stageDir == "" {
 		return
 	}
 

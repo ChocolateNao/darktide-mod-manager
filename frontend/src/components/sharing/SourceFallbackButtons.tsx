@@ -26,7 +26,7 @@ export function SourceFallbackButtons({
   if (link.fallback === "") {
     return (
       <span className="text-xs text-muted-foreground">
-        {modName} —{label}
+        {modName} — {label}
       </span>
     );
   }
@@ -41,9 +41,15 @@ export function SourceFallbackButtons({
   };
 
   return (
-    <Button variant="outline" size="sm" onClick={open}>
-      <ExternalLink className="size-3.5" />
-      {label}
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={open}
+      className="justify-start gap-1.5"
+    >
+      <ExternalLink className="size-3.5 shrink-0" />
+      <span className="truncate">{modName}</span>
+      <span className="truncate text-muted-foreground">{label}</span>
     </Button>
   );
 }

@@ -148,7 +148,7 @@ func newShareP2PCreateCommand(s *session) *cobra.Command {
 					return nil
 				}
 
-				fmt.Fprintf(s.env.Err, "\nPaste the recipient's answer link (dmm://p2pa/...): ")
+				fmt.Fprintf(s.env.Err, "\nPaste the recipient's answer link (dmm://share/p2p/answer/...): ")
 
 				answer, err = readAnswerLink(s.env.In)
 				if err != nil {

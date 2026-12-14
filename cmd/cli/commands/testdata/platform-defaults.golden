@@ -48,7 +48,9 @@ o   "notify_on_update": true
 o   },
 o   "sharing": {
 o   "p2p": {
-o   "expiry_days": 0
+o   "expiry_days": 0,
+o   "disable_multicast_dns": false,
+o   "disable_default_stun": false
 o   }
 o   },
 o   "hooks": {

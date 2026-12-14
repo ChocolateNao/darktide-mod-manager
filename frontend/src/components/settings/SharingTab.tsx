@@ -7,6 +7,7 @@ import { z } from "zod";
 import { NumberField } from "@/components/common/NumberField";
 import { FieldRow, FormSection } from "@/components/common/Surfaces";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useSaveConfig } from "@/hooks/mutations";
 import { t } from "@/lib/i18n";
 import { useConfigStore } from "@/stores/config.store";
@@ -16,6 +17,9 @@ const sharingSchema = z.object({
   turnRelays: z.string(),
   expiryDays: z.number().int().min(0),
   chunkSizeKb: z.number().int().min(0),
+  gatherTimeoutSeconds: z.number().int().min(0),
+  disableMulticastDns: z.boolean(),
+  disableDefaultStun: z.boolean(),
 });
 
 type SharingValues = z.infer<typeof sharingSchema>;
@@ -37,6 +41,9 @@ export function SharingTab() {
       turnRelays: lines(config?.sharing.p2p.turnRelays ?? []),
       expiryDays: config?.sharing.p2p.expiryDays ?? 7,
       chunkSizeKb: config?.sharing.p2p.chunkSizeKb ?? 0,
+      gatherTimeoutSeconds: config?.sharing.p2p.gatherTimeoutSeconds ?? 0,
+      disableMulticastDns: config?.sharing.p2p.disableMulticastDns ?? false,
+      disableDefaultStun: config?.sharing.p2p.disableDefaultStun ?? false,
     },
   });
 
@@ -51,6 +58,12 @@ export function SharingTab() {
           turnRelays: split(values.turnRelays),
           expiryDays: values.expiryDays,
           chunkSizeKb: values.chunkSizeKb > 0 ? values.chunkSizeKb : undefined,
+          gatherTimeoutSeconds:
+            values.gatherTimeoutSeconds > 0
+              ? values.gatherTimeoutSeconds
+              : undefined,
+          disableMulticastDns: values.disableMulticastDns,
+          disableDefaultStun: values.disableDefaultStun,
         },
       },
     });
@@ -116,6 +129,49 @@ export function SharingTab() {
             />
           </label>
         </div>
+
+        <FieldRow
+          label={t("settings.sharing.gatherTimeout")}
+          htmlFor="sharing-gather-timeout"
+          details={t("settings.sharing.gatherTimeoutHint")}
+        >
+          <NumberField
+            id="sharing-gather-timeout"
+            value={form.watch("gatherTimeoutSeconds")}
+            onChange={(next) =>
+              form.setValue("gatherTimeoutSeconds", next, { shouldDirty: true })
+            }
+            min={0}
+          />
+        </FieldRow>
+
+        <FieldRow
+          label={t("settings.sharing.disableMulticastDns")}
+          htmlFor="sharing-disable-multicast-dns"
+          details={t("settings.sharing.disableMulticastDnsHint")}
+        >
+          <Switch
+            id="sharing-disable-multicast-dns"
+            checked={form.watch("disableMulticastDns")}
+            onCheckedChange={(on) =>
+              form.setValue("disableMulticastDns", on, { shouldDirty: true })
+            }
+          />
+        </FieldRow>
+
+        <FieldRow
+          label={t("settings.sharing.disableDefaultStun")}
+          htmlFor="sharing-disable-default-stun"
+          details={t("settings.sharing.disableDefaultStunHint")}
+        >
+          <Switch
+            id="sharing-disable-default-stun"
+            checked={form.watch("disableDefaultStun")}
+            onCheckedChange={(on) =>
+              form.setValue("disableDefaultStun", on, { shouldDirty: true })
+            }
+          />
+        </FieldRow>
       </FormSection>
 
       <div className="flex justify-end">

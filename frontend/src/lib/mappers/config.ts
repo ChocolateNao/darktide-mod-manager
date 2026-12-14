@@ -96,6 +96,10 @@ export const mapConfig = (raw: unknown): AppConfig => {
         turnRelays: wire.sharing.p2p.turn_relays ?? [],
         expiryDays: wire.sharing.p2p.expiry_days,
         chunkSizeKb: wire.sharing.p2p.chunk_size_kb ?? undefined,
+        gatherTimeoutSeconds:
+          wire.sharing.p2p.gather_timeout_seconds ?? undefined,
+        disableMulticastDns: wire.sharing.p2p.disable_multicast_dns,
+        disableDefaultStun: wire.sharing.p2p.disable_default_stun,
       },
     },
     logging: {
