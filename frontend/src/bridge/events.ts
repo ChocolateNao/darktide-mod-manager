@@ -1,5 +1,5 @@
 /**
- * The event pipeline: one `EventsOn` subscription for the whole application.
+ * The event pipeline: one runtime event subscription for the whole application.
  *
  * The backend publishes every event under a single name with a `type`
  * discriminator, so there is one listener and one unsubscribe. Events become
@@ -7,7 +7,7 @@
  * testable without a window.
  */
 
-import { EventsOn } from "wailsjs/runtime/runtime";
+import { Events } from "@wailsio/runtime";
 
 import { hasWailsRuntime } from "@/bridge/dialogs";
 import { t } from "@/lib/i18n";
@@ -459,7 +459,7 @@ export function subscribeToManagerEvents(sink: ManagerEventsSink): () => void {
   // Without a Wails runtime there is nothing to subscribe to, and the caller's
   // unsubscribe has to stay callable either way.
   if (!hasWailsRuntime()) return () => undefined;
-  return EventsOn(WEBVIEW_EVENT_NAME, (raw: unknown) => {
-    routeEvent(raw, sink);
+  return Events.On(WEBVIEW_EVENT_NAME, (event) => {
+    routeEvent(event.data, sink);
   });
 }

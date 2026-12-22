@@ -5,16 +5,7 @@
  * platform default".
  */
 
-import {
-  BrowserOpenURL,
-  CanResolveFilePaths,
-  ClipboardGetText,
-  ClipboardSetText,
-  OnFileDrop,
-  OnFileDropOff,
-  WindowSetDarkTheme,
-  WindowSetLightTheme,
-} from "wailsjs/runtime/runtime";
+import { Browser, Clipboard, Events } from "@wailsio/runtime";
 
 import { chooseDirectory, chooseFile, revealDirectory } from "@/bridge/client";
 import { BridgeError } from "@/types/errors";
@@ -35,15 +26,15 @@ export type DirectoryChoice =
 /**
  * Whether the Wails runtime is reachable at all.
  *
- * Wails injects `window.runtime` only into its own webview, so the bundle
- * served by `vite dev` has none and every runtime call throws. Desktop gestures
- * are optional chrome and must not take the window down.
+ * Wails injects `window._wails.environment` only into its own webview. The
+ * runtime module itself creates `window._wails` in a browser dev server too,
+ * so the environment object is the marker that actually distinguishes them.
  */
 export function hasWailsRuntime(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof (window as { runtime?: unknown }).runtime !== "undefined"
-  );
+  if (typeof window === "undefined") return false;
+  const environment = (window as { _wails?: { environment?: unknown } })._wails
+    ?.environment;
+  return typeof environment === "object" && environment !== null;
 }
 
 /**
@@ -72,7 +63,7 @@ export const revealPath = revealDirectory;
 /** Hands a link to the browser, with a tab fallback for a plain browser dev server. */
 export function openLink(url: string): void {
   if (hasWailsRuntime()) {
-    BrowserOpenURL(url);
+    void Browser.OpenURL(url);
     return;
   }
 
@@ -82,7 +73,8 @@ export function openLink(url: string): void {
 /** Copies text and reports whether the OS accepted it, so a UI can show a hint. */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
-    return await ClipboardSetText(text);
+    await Clipboard.SetText(text);
+    return true;
   } catch {
     return false;
   }
@@ -91,14 +83,14 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 /** Reads the clipboard; an unavailable clipboard yields an empty string. */
 export async function pasteFromClipboard(): Promise<string> {
   try {
-    return (await ClipboardGetText()) ?? "";
+    return (await Clipboard.Text()) ?? "";
   } catch {
     return "";
   }
 }
 
-/* Wails v2.14 has no runtime focus call, so the webview's own events stand in,
-   and starting focused keeps a silent Linux webview from raising notifications. */
+/* DOM focus events stand in for the native window state so a silent Linux
+   webview still reports whether the user is looking at it. */
 let windowFocused = true;
 const focusListeners = new Set<(focused: boolean) => void>();
 let focusWired = false;
@@ -130,14 +122,10 @@ export function onWindowFocusChange(
   return () => focusListeners.delete(listener);
 }
 
-/** Keeps the native title bar in step with the app theme instead of staying white. */
+/* Wails v3 no longer exposes native dark/light titlebar switching; the webview
+   follows the system appearance and the app's CSS theme handles the content. */
 export function applyWindowTheme(dark: boolean): void {
-  if (!hasWailsRuntime()) return;
-  if (dark) {
-    WindowSetDarkTheme();
-    return;
-  }
-  WindowSetLightTheme();
+  void dark;
 }
 
 export interface DroppedPaths {
@@ -146,25 +134,38 @@ export interface DroppedPaths {
   paths: string[];
 }
 
+/** Event emitted by main.go when the native window receives dropped files. */
+export const FILES_DROPPED_EVENT = "wails:files-dropped";
+
 /**
  * Window-level file drop, so the overlay appears wherever the user happens to
- * be. `useDropTarget` is off: the overlay is ours to draw.
+ * be. The backend delivers the resolved paths; v3 only sends them for elements
+ * marked with `data-file-drop-target`.
  */
 export function onFileDrop(handler: (drop: DroppedPaths) => void): () => void {
   // No runtime means no drops; the caller still gets the unsubscribe shape it
   // expects, so a mount effect does not need to know which window it is in.
   if (!hasWailsRuntime()) return () => undefined;
-  OnFileDrop((x, y, paths) => handler({ x, y, paths }), false);
-  return () => OnFileDropOff();
+  return Events.On(FILES_DROPPED_EVENT, (event) => {
+    const data = event.data as
+      { x?: unknown; y?: unknown; paths?: unknown } | undefined;
+    if (!Array.isArray(data?.paths) || data.paths.length === 0) return;
+    handler({
+      x: Number(data.x) || 0,
+      y: Number(data.y) || 0,
+      paths: data.paths.filter(
+        (path): path is string => typeof path === "string"
+      ),
+    });
+  });
 }
 
-/* Asked once and cached: older WebKitGTK builds cannot turn a dropped `File`
-   into a path, and a runtime that cannot be asked answers "no" for vite dev. */
+/* Asked once and cached: browser dev has no runtime and therefore no drops. */
 let resolvablePaths: boolean | null = null;
 
 export function canResolveDroppedPaths(): boolean {
   if (resolvablePaths === null) {
-    resolvablePaths = hasWailsRuntime() && CanResolveFilePaths();
+    resolvablePaths = hasWailsRuntime();
   }
   return resolvablePaths;
 }

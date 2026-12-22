@@ -1,16 +1,16 @@
 import { z } from "zod";
-import * as ActionCommands from "wailsjs/go/commands/ActionCommands";
-import * as CacheCommands from "wailsjs/go/commands/CacheCommands";
-import * as ConfigCommands from "wailsjs/go/commands/ConfigCommands";
-import * as GameCommands from "wailsjs/go/commands/GameCommands";
-import * as LogCommands from "wailsjs/go/commands/LogCommands";
-import * as ModCommands from "wailsjs/go/commands/ModCommands";
-import * as P2PShareCommands from "wailsjs/go/commands/P2PShareCommands";
-import * as PathCommands from "wailsjs/go/commands/PathCommands";
-import * as SourceCommands from "wailsjs/go/commands/SourceCommands";
-import * as SourceLinkCommands from "wailsjs/go/commands/SourceLinkCommands";
-import * as Lifecycle from "wailsjs/go/main/lifecycle";
-import * as WireModels from "wailsjs/go/models";
+import * as ActionCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/actioncommands";
+import * as CacheCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/cachecommands";
+import * as ConfigCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/configcommands";
+import * as GameCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/gamecommands";
+import * as LogCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/logcommands";
+import * as ModCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/modcommands";
+import * as P2PShareCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/p2psharecommands";
+import * as PathCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/pathcommands";
+import * as SourceCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/sourcecommands";
+import * as SourceLinkCommands from "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/sourcelinkcommands";
+import * as Lifecycle from "@bindings/github.com/ChocolateNao/darktide-mod-manager/lifecycle";
+import { ModHooks as WireModHooks } from "@bindings/github.com/ChocolateNao/darktide-mod-manager/pkg/domain/models";
 
 import {
   mapActionResponse,
@@ -170,6 +170,7 @@ export const installMod = (sourceId: string, modId: string, force = false) =>
   invoke(
     () =>
       ModCommands.InstallModWithOptions(sourceId, modId, {
+        Enable: null,
         Force: force,
         PurgeCache: false,
         SourceData: {},
@@ -182,6 +183,7 @@ export const importLink = (link: string, force = false) =>
   invoke(
     () =>
       ModCommands.ImportLink(link, {
+        Enable: null,
         Force: force,
         PurgeCache: false,
         SourceData: {},
@@ -202,7 +204,7 @@ export const uninstallMod = (id: string, purgeCache = false, trash = false) =>
         PurgeCache: purgeCache,
         Trash: trash,
       }),
-    (raw) => z.null().parse(raw ?? null)
+    ignoreVoid
   );
 
 export const trashAvailable = () =>
@@ -212,16 +214,10 @@ export const trashAvailable = () =>
   );
 
 export const enableMod = (id: string) =>
-  invoke(
-    () => ModCommands.EnableMod(id),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.EnableMod(id), ignoreVoid);
 
 export const disableMod = (id: string) =>
-  invoke(
-    () => ModCommands.DisableMod(id),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.DisableMod(id), ignoreVoid);
 
 export const checkModUpdates = () =>
   invoke(() => ModCommands.CheckModUpdates(), mapUpdates);
@@ -230,37 +226,22 @@ export const checkModUpdate = (id: string) =>
   invoke(() => ModCommands.CheckModUpdate(id), mapUpdate);
 
 export const updateMod = (id: string) =>
-  invoke(
-    () => ModCommands.UpdateMod(id),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.UpdateMod(id), ignoreVoid);
 
 export const cancelUpdate = (id: string) =>
-  invoke(
-    () => ModCommands.CancelUpdate(id),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.CancelUpdate(id), ignoreVoid);
 
 export const refreshMods = () =>
-  invoke(
-    () => ModCommands.RefreshMods(),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.RefreshMods(), ignoreVoid);
 
 export const detectConflicts = () =>
   invoke(() => ModCommands.DetectConflicts(), mapConflicts);
 
 export const resolveConflict = (reportId: string, how: ConflictResolution) =>
-  invoke(
-    () => ModCommands.ResolveConflict(reportId, how),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.ResolveConflict(reportId, how), ignoreVoid);
 
 export const reorderMods = (ids: string[]) =>
-  invoke(
-    () => ModCommands.ReorderMods(ids),
-    (raw) => z.null().parse(raw ?? null)
-  );
+  invoke(() => ModCommands.ReorderMods(ids), ignoreVoid);
 
 export const loadOrder = () =>
   invoke(
@@ -293,20 +274,18 @@ export const getModHooks = (id: string) =>
   );
 
 /**
- * `wailsjs/go/models` declares `domain.ModHooks` as a *class* whose constructor
- * rehydrates nested values through `convertValues`. A plain object is therefore
- * not assignable to the generated signature, and `createFrom` is the supported way
- * to hand the binding one — it is also what turns each nested `HookScript` into
- * the instance the bridge expects.
+ * The generated `ModHooks` class is nominal through its static `createFrom`
+ * helper. Handing the binding a plain object is rejected by the typechecker,
+ * and `createFrom` also constructs each nested `HookScript`.
  */
 export const updateModHooks = (id: string, hooks: ModHooks) =>
   invoke(
     () =>
       ModCommands.UpdateModHooks(
         id,
-        WireModels.domain.ModHooks.createFrom(toWireHooks(hooks))
+        WireModHooks.createFrom(toWireHooks(hooks))
       ),
-    (raw) => z.null().parse(raw ?? null)
+    ignoreVoid
   );
 
 export { mapHookScript };
@@ -434,7 +413,10 @@ export const defaultPaths = () =>
   );
 
 export const updateConfig = (config: AppConfig) =>
-  invoke(() => ConfigCommands.UpdateConfig(toWireConfig(config) as never), ignoreVoid);
+  invoke(
+    () => ConfigCommands.UpdateConfig(toWireConfig(config) as never),
+    ignoreVoid
+  );
 
 export const getConfigValue = (key: string) =>
   invoke(
@@ -656,6 +638,9 @@ export const runHookScript = (script: unknown, mod: unknown) =>
 
 export const cancelAll = () => invoke(() => Lifecycle.CancelAll(), ignoreVoid);
 
+export const checkForUpdates = () =>
+  invoke(() => Lifecycle.CheckForUpdates(), ignoreVoid);
+
 export const stopped = () =>
   invoke(
     () => Lifecycle.Stopped(),
@@ -669,6 +654,7 @@ export const appVersion = () =>
     (raw) => z.string().parse(raw)
   );
 
-const ignoreVoid = (raw: unknown) => z.null().parse(raw ?? null);
+// Wails resolves error-only Go methods with an empty object or null.
+const ignoreVoid = (): null => null;
 
 const modHooksWire = (raw: unknown) => modHooksWireSchema.parse(raw);

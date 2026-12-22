@@ -1,19 +1,12 @@
 /**
- * The only place the Wails notification runtime is called.
+ * The only place the Wails notification service is called.
  *
- * `InitializeNotifications` and `CleanupNotifications` are absent: Wails exposes
- * them to Go only, so `main.go` owns both ends of their lifetime. What is left
- * is asking whether notifications work, registering categories, and sending.
+ * The service is registered in `main.go` as an application service; Wails owns
+ * its startup and shutdown lifetime. This module only decides availability,
+ * registers categories, asks for permission and sends.
  */
 
-import {
-  CheckNotificationAuthorization,
-  IsNotificationAvailable,
-  RegisterNotificationCategory,
-  RequestNotificationAuthorization,
-  SendNotification,
-  SendNotificationWithActions,
-} from "wailsjs/runtime/runtime";
+import { NotificationService } from "@bindings/github.com/wailsapp/wails/v3/pkg/services/notifications";
 
 import { hasWailsRuntime } from "@/bridge/dialogs";
 
@@ -35,16 +28,13 @@ export interface NativeNotification {
   category?: NotificationCategoryId;
 }
 
-/* Asked once and remembered: `IsNotificationAvailable` talks to the daemon, which
-   on a Linux box without one can be slow enough to feel. The `try` is load-bearing. */
+/* Asked once and remembered. Wails v3 exposes no availability probe, so the
+   service is considered present whenever the desktop runtime is. */
 let availability: Promise<boolean> | null = null;
 
 export function notificationAvailability(): Promise<boolean> {
   if (!availability) {
-    availability = (async () => {
-      if (!hasWailsRuntime()) return false;
-      return IsNotificationAvailable().catch(() => false);
-    })();
+    availability = (async () => hasWailsRuntime())();
   }
   return availability;
 }
@@ -57,7 +47,7 @@ export function notificationAvailability(): Promise<boolean> {
  */
 export async function notificationAuthorization(): Promise<boolean> {
   try {
-    return await CheckNotificationAuthorization();
+    return await NotificationService.CheckNotificationAuthorization();
   } catch {
     return false;
   }
@@ -65,7 +55,7 @@ export async function notificationAuthorization(): Promise<boolean> {
 
 export async function requestNotificationAuthorization(): Promise<boolean> {
   try {
-    return await RequestNotificationAuthorization();
+    return await NotificationService.RequestNotificationAuthorization();
   } catch {
     return false;
   }
@@ -81,7 +71,7 @@ export async function registerNotificationCategories(): Promise<void> {
   if (!hasWailsRuntime()) return;
   await Promise.all(
     NOTIFICATION_CATEGORIES.map((id) =>
-      RegisterNotificationCategory({
+      NotificationService.RegisterNotificationCategory({
         id,
         actions: [{ id: "open", title: "Show" }],
       }).catch(() => undefined)
@@ -103,13 +93,13 @@ export async function sendNativeNotification(
   // Buttons come from the *registered* category: this only picks which of the
   // two send functions to use.
   if (notification.category) {
-    await SendNotificationWithActions({
+    await NotificationService.SendNotificationWithActions({
       ...payload,
       categoryId: notification.category,
     });
     return;
   }
-  await SendNotification(payload);
+  await NotificationService.SendNotification(payload);
 }
 
 /** Test seam: forgets the cached availability so a suite can exercise both branches. */

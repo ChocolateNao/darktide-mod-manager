@@ -28,214 +28,257 @@ const stubFor = (moduleName: string, fnName: string): GeneratedStub => {
   return created;
 };
 
-vi.mock("wailsjs/go/commands/ActionCommands", () => ({
-  CurrentGameID: (...rest: unknown[]) =>
-    stubFor("ActionCommands", "CurrentGameID")(...rest),
-  ExecuteGameAction: (...rest: unknown[]) =>
-    stubFor("ActionCommands", "ExecuteGameAction")(...rest),
-  GetGameAction: (...rest: unknown[]) =>
-    stubFor("ActionCommands", "GetGameAction")(...rest),
-  ListActions: (...rest: unknown[]) =>
-    stubFor("ActionCommands", "ListActions")(...rest),
-  ListAvailableActions: (...rest: unknown[]) =>
-    stubFor("ActionCommands", "ListAvailableActions")(...rest),
-  Platform: (...rest: unknown[]) =>
-    stubFor("ActionCommands", "Platform")(...rest),
-}));
-vi.mock("wailsjs/go/commands/CacheCommands", () => ({
-  CacheRoot: (...rest: unknown[]) =>
-    stubFor("CacheCommands", "CacheRoot")(...rest),
-  ClearCache: (...rest: unknown[]) =>
-    stubFor("CacheCommands", "ClearCache")(...rest),
-  GetCacheInfo: (...rest: unknown[]) =>
-    stubFor("CacheCommands", "GetCacheInfo")(...rest),
-  PruneCache: (...rest: unknown[]) =>
-    stubFor("CacheCommands", "PruneCache")(...rest),
-  PruneWithDefaults: (...rest: unknown[]) =>
-    stubFor("CacheCommands", "PruneWithDefaults")(...rest),
-}));
-vi.mock("wailsjs/go/commands/ConfigCommands", () => ({
-  ConfigKeys: (...rest: unknown[]) =>
-    stubFor("ConfigCommands", "ConfigKeys")(...rest),
-  ConfigPath: (...rest: unknown[]) =>
-    stubFor("ConfigCommands", "ConfigPath")(...rest),
-  GetConfig: (...rest: unknown[]) =>
-    stubFor("ConfigCommands", "GetConfig")(...rest),
-  GetConfigValue: (...rest: unknown[]) =>
-    stubFor("ConfigCommands", "GetConfigValue")(...rest),
-  SetConfigValue: (...rest: unknown[]) =>
-    stubFor("ConfigCommands", "SetConfigValue")(...rest),
-  UpdateConfig: (...rest: unknown[]) =>
-    stubFor("ConfigCommands", "UpdateConfig")(...rest),
-}));
-vi.mock("wailsjs/go/commands/GameCommands", () => ({
-  CurrentGame: (...rest: unknown[]) =>
-    stubFor("GameCommands", "CurrentGame")(...rest),
-  DetectGame: (...rest: unknown[]) =>
-    stubFor("GameCommands", "DetectGame")(...rest),
-  GetModsPath: (...rest: unknown[]) =>
-    stubFor("GameCommands", "GetModsPath")(...rest),
-  SetGamePath: (...rest: unknown[]) =>
-    stubFor("GameCommands", "SetGamePath")(...rest),
-  SupportedGames: (...rest: unknown[]) =>
-    stubFor("GameCommands", "SupportedGames")(...rest),
-  UseGame: (...rest: unknown[]) => stubFor("GameCommands", "UseGame")(...rest),
-  ValidateGamePath: (...rest: unknown[]) =>
-    stubFor("GameCommands", "ValidateGamePath")(...rest),
-}));
-vi.mock("wailsjs/go/main/lifecycle", () => ({
-  CancelAll: (...rest: unknown[]) => stubFor("Lifecycle", "CancelAll")(...rest),
-  EventTypes: (...rest: unknown[]) =>
-    stubFor("Lifecycle", "EventTypes")(...rest),
-  HookPhases: (...rest: unknown[]) =>
-    stubFor("Lifecycle", "HookPhases")(...rest),
-  HookTimeout: (...rest: unknown[]) =>
-    stubFor("Lifecycle", "HookTimeout")(...rest),
-  HookTypes: (...rest: unknown[]) => stubFor("Lifecycle", "HookTypes")(...rest),
-  Stopped: (...rest: unknown[]) => stubFor("Lifecycle", "Stopped")(...rest),
-  SupportsHookType: (...rest: unknown[]) =>
-    stubFor("Lifecycle", "SupportsHookType")(...rest),
-  ValidateHookScript: (...rest: unknown[]) =>
-    stubFor("Lifecycle", "ValidateHookScript")(...rest),
-  Version: (...rest: unknown[]) => stubFor("Lifecycle", "Version")(...rest),
-}));
-vi.mock("wailsjs/go/commands/LogCommands", () => ({
-  ClearLogs: (...rest: unknown[]) =>
-    stubFor("LogCommands", "ClearLogs")(...rest),
-  GetLogSettings: (...rest: unknown[]) =>
-    stubFor("LogCommands", "GetLogSettings")(...rest),
-  ListLogFiles: (...rest: unknown[]) =>
-    stubFor("LogCommands", "ListLogFiles")(...rest),
-  OpenLogDirectory: (...rest: unknown[]) =>
-    stubFor("LogCommands", "OpenLogDirectory")(...rest),
-  SetLogLevel: (...rest: unknown[]) =>
-    stubFor("LogCommands", "SetLogLevel")(...rest),
-  SetRedactFields: (...rest: unknown[]) =>
-    stubFor("LogCommands", "SetRedactFields")(...rest),
-  TailLogs: (...rest: unknown[]) => stubFor("LogCommands", "TailLogs")(...rest),
-}));
-vi.mock("wailsjs/go/commands/ModCommands", () => ({
-  CancelUpdate: (...rest: unknown[]) =>
-    stubFor("ModCommands", "CancelUpdate")(...rest),
-  CheckModUpdates: (...rest: unknown[]) =>
-    stubFor("ModCommands", "CheckModUpdates")(...rest),
-  CheckModUpdate: (...rest: unknown[]) =>
-    stubFor("ModCommands", "CheckModUpdate")(...rest),
-  DetectConflicts: (...rest: unknown[]) =>
-    stubFor("ModCommands", "DetectConflicts")(...rest),
-  DisableMod: (...rest: unknown[]) =>
-    stubFor("ModCommands", "DisableMod")(...rest),
-  EnableMod: (...rest: unknown[]) =>
-    stubFor("ModCommands", "EnableMod")(...rest),
-  GetMod: (...rest: unknown[]) => stubFor("ModCommands", "GetMod")(...rest),
-  GetModHooks: (...rest: unknown[]) =>
-    stubFor("ModCommands", "GetModHooks")(...rest),
-  ImportLink: (...rest: unknown[]) =>
-    stubFor("ModCommands", "ImportLink")(...rest),
-  InstallMod: (...rest: unknown[]) =>
-    stubFor("ModCommands", "InstallMod")(...rest),
-  InstallModWithOptions: (...rest: unknown[]) =>
-    stubFor("ModCommands", "InstallModWithOptions")(...rest),
-  ListMods: (...rest: unknown[]) => stubFor("ModCommands", "ListMods")(...rest),
-  LoadOrder: (...rest: unknown[]) =>
-    stubFor("ModCommands", "LoadOrder")(...rest),
-  ModPath: (...rest: unknown[]) => stubFor("ModCommands", "ModPath")(...rest),
-  RefreshMods: (...rest: unknown[]) =>
-    stubFor("ModCommands", "RefreshMods")(...rest),
-  RelinkMod: (...rest: unknown[]) =>
-    stubFor("ModCommands", "RelinkMod")(...rest),
-  ReorderMods: (...rest: unknown[]) =>
-    stubFor("ModCommands", "ReorderMods")(...rest),
-  ResolveConflict: (...rest: unknown[]) =>
-    stubFor("ModCommands", "ResolveConflict")(...rest),
-  ShareLinkForMod: (...rest: unknown[]) =>
-    stubFor("ModCommands", "ShareLinkForMod")(...rest),
-  SymlinkStatus: (...rest: unknown[]) =>
-    stubFor("ModCommands", "SymlinkStatus")(...rest),
-  UninstallModWithOptions: (...rest: unknown[]) =>
-    stubFor("ModCommands", "UninstallModWithOptions")(...rest),
-  UpdateMod: (...rest: unknown[]) =>
-    stubFor("ModCommands", "UpdateMod")(...rest),
-  UpdateModHooks: (...rest: unknown[]) =>
-    stubFor("ModCommands", "UpdateModHooks")(...rest),
-}));
-vi.mock("wailsjs/go/commands/P2PShareCommands", () => ({
-  AcceptShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "AcceptShare")(...rest),
-  AwaitRejectedShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "AwaitRejectedShare")(...rest),
-  AwaitShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "AwaitShare")(...rest),
-  CancelShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "CancelShare")(...rest),
-  CreateShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "CreateShare")(...rest),
-  DefaultSTUNServers: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "DefaultSTUNServers")(...rest),
-  DiscardShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "DiscardShare")(...rest),
-  GetShareSession: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "GetShareSession")(...rest),
-  InstallShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "InstallShare")(...rest),
-  ListShareSessions: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "ListShareSessions")(...rest),
-  PreviewShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "PreviewShare")(...rest),
-  RejectShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "RejectShare")(...rest),
-  SendShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "SendShare")(...rest),
-  ValidateAnswerShare: (...rest: unknown[]) =>
-    stubFor("P2PShareCommands", "ValidateAnswerShare")(...rest),
-}));
-vi.mock("wailsjs/go/commands/PathCommands", () => ({
-  ChooseDirectory: (...rest: unknown[]) =>
-    stubFor("PathCommands", "ChooseDirectory")(...rest),
-  ChooseFile: (...rest: unknown[]) =>
-    stubFor("PathCommands", "ChooseFile")(...rest),
-  RevealDirectory: (...rest: unknown[]) =>
-    stubFor("PathCommands", "RevealDirectory")(...rest),
-}));
-vi.mock("wailsjs/go/commands/SourceCommands", () => ({
-  AuthenticateSource: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "AuthenticateSource")(...rest),
-  ClearSourceAPIKey: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "ClearSourceAPIKey")(...rest),
-  GetSourceMod: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "GetSourceMod")(...rest),
-  InspectDroppedPath: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "InspectDroppedPath")(...rest),
-  ListSources: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "ListSources")(...rest),
-  SearchAll: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "SearchAll")(...rest),
-  SearchSource: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "SearchSource")(...rest),
-  SetSourceAPIKey: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "SetSourceAPIKey")(...rest),
-  SetSourceAuthenticated: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "SetSourceAuthenticated")(...rest),
-  SourceInfo: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "SourceInfo")(...rest),
-  TestSourceConnection: (...rest: unknown[]) =>
-    stubFor("SourceCommands", "TestSourceConnection")(...rest),
-}));
-vi.mock("wailsjs/go/commands/SourceLinkCommands", () => ({
-  LinkTargets: (...rest: unknown[]) =>
-    stubFor("SourceLinkCommands", "LinkTargets")(...rest),
-  ModSourceLink: (...rest: unknown[]) =>
-    stubFor("SourceLinkCommands", "ModSourceLink")(...rest),
-  ModSourceLinks: (...rest: unknown[]) =>
-    stubFor("SourceLinkCommands", "ModSourceLinks")(...rest),
-  OpenModSource: (...rest: unknown[]) =>
-    stubFor("SourceLinkCommands", "OpenModSource")(...rest),
-  WriteModManifest: (...rest: unknown[]) =>
-    stubFor("SourceLinkCommands", "WriteModManifest")(...rest),
-}));
-vi.mock("wailsjs/go/models", () => ({
-  domain: { ModHooks: { createFrom: (value: unknown) => value } },
-}));
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/actioncommands",
+  () => ({
+    CurrentGameID: (...rest: unknown[]) =>
+      stubFor("ActionCommands", "CurrentGameID")(...rest),
+    ExecuteGameAction: (...rest: unknown[]) =>
+      stubFor("ActionCommands", "ExecuteGameAction")(...rest),
+    GetGameAction: (...rest: unknown[]) =>
+      stubFor("ActionCommands", "GetGameAction")(...rest),
+    ListActions: (...rest: unknown[]) =>
+      stubFor("ActionCommands", "ListActions")(...rest),
+    ListAvailableActions: (...rest: unknown[]) =>
+      stubFor("ActionCommands", "ListAvailableActions")(...rest),
+    Platform: (...rest: unknown[]) =>
+      stubFor("ActionCommands", "Platform")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/cachecommands",
+  () => ({
+    CacheRoot: (...rest: unknown[]) =>
+      stubFor("CacheCommands", "CacheRoot")(...rest),
+    ClearCache: (...rest: unknown[]) =>
+      stubFor("CacheCommands", "ClearCache")(...rest),
+    GetCacheInfo: (...rest: unknown[]) =>
+      stubFor("CacheCommands", "GetCacheInfo")(...rest),
+    PruneCache: (...rest: unknown[]) =>
+      stubFor("CacheCommands", "PruneCache")(...rest),
+    PruneWithDefaults: (...rest: unknown[]) =>
+      stubFor("CacheCommands", "PruneWithDefaults")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/configcommands",
+  () => ({
+    ConfigKeys: (...rest: unknown[]) =>
+      stubFor("ConfigCommands", "ConfigKeys")(...rest),
+    ConfigPath: (...rest: unknown[]) =>
+      stubFor("ConfigCommands", "ConfigPath")(...rest),
+    GetConfig: (...rest: unknown[]) =>
+      stubFor("ConfigCommands", "GetConfig")(...rest),
+    GetConfigValue: (...rest: unknown[]) =>
+      stubFor("ConfigCommands", "GetConfigValue")(...rest),
+    SetConfigValue: (...rest: unknown[]) =>
+      stubFor("ConfigCommands", "SetConfigValue")(...rest),
+    UpdateConfig: (...rest: unknown[]) =>
+      stubFor("ConfigCommands", "UpdateConfig")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/gamecommands",
+  () => ({
+    CurrentGame: (...rest: unknown[]) =>
+      stubFor("GameCommands", "CurrentGame")(...rest),
+    DetectGame: (...rest: unknown[]) =>
+      stubFor("GameCommands", "DetectGame")(...rest),
+    GetModsPath: (...rest: unknown[]) =>
+      stubFor("GameCommands", "GetModsPath")(...rest),
+    SetGamePath: (...rest: unknown[]) =>
+      stubFor("GameCommands", "SetGamePath")(...rest),
+    SupportedGames: (...rest: unknown[]) =>
+      stubFor("GameCommands", "SupportedGames")(...rest),
+    UseGame: (...rest: unknown[]) =>
+      stubFor("GameCommands", "UseGame")(...rest),
+    ValidateGamePath: (...rest: unknown[]) =>
+      stubFor("GameCommands", "ValidateGamePath")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/lifecycle",
+  () => ({
+    CancelAll: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "CancelAll")(...rest),
+    CheckForUpdates: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "CheckForUpdates")(...rest),
+    EventTypes: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "EventTypes")(...rest),
+    HookPhases: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "HookPhases")(...rest),
+    HookTimeout: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "HookTimeout")(...rest),
+    HookTypes: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "HookTypes")(...rest),
+    Stopped: (...rest: unknown[]) => stubFor("Lifecycle", "Stopped")(...rest),
+    SupportsHookType: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "SupportsHookType")(...rest),
+    ValidateHookScript: (...rest: unknown[]) =>
+      stubFor("Lifecycle", "ValidateHookScript")(...rest),
+    Version: (...rest: unknown[]) => stubFor("Lifecycle", "Version")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/logcommands",
+  () => ({
+    ClearLogs: (...rest: unknown[]) =>
+      stubFor("LogCommands", "ClearLogs")(...rest),
+    GetLogSettings: (...rest: unknown[]) =>
+      stubFor("LogCommands", "GetLogSettings")(...rest),
+    ListLogFiles: (...rest: unknown[]) =>
+      stubFor("LogCommands", "ListLogFiles")(...rest),
+    OpenLogDirectory: (...rest: unknown[]) =>
+      stubFor("LogCommands", "OpenLogDirectory")(...rest),
+    SetLogLevel: (...rest: unknown[]) =>
+      stubFor("LogCommands", "SetLogLevel")(...rest),
+    SetRedactFields: (...rest: unknown[]) =>
+      stubFor("LogCommands", "SetRedactFields")(...rest),
+    TailLogs: (...rest: unknown[]) =>
+      stubFor("LogCommands", "TailLogs")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/modcommands",
+  () => ({
+    CancelUpdate: (...rest: unknown[]) =>
+      stubFor("ModCommands", "CancelUpdate")(...rest),
+    CheckModUpdates: (...rest: unknown[]) =>
+      stubFor("ModCommands", "CheckModUpdates")(...rest),
+    CheckModUpdate: (...rest: unknown[]) =>
+      stubFor("ModCommands", "CheckModUpdate")(...rest),
+    DetectConflicts: (...rest: unknown[]) =>
+      stubFor("ModCommands", "DetectConflicts")(...rest),
+    DisableMod: (...rest: unknown[]) =>
+      stubFor("ModCommands", "DisableMod")(...rest),
+    EnableMod: (...rest: unknown[]) =>
+      stubFor("ModCommands", "EnableMod")(...rest),
+    GetMod: (...rest: unknown[]) => stubFor("ModCommands", "GetMod")(...rest),
+    GetModHooks: (...rest: unknown[]) =>
+      stubFor("ModCommands", "GetModHooks")(...rest),
+    ImportLink: (...rest: unknown[]) =>
+      stubFor("ModCommands", "ImportLink")(...rest),
+    InstallMod: (...rest: unknown[]) =>
+      stubFor("ModCommands", "InstallMod")(...rest),
+    InstallModWithOptions: (...rest: unknown[]) =>
+      stubFor("ModCommands", "InstallModWithOptions")(...rest),
+    ListMods: (...rest: unknown[]) =>
+      stubFor("ModCommands", "ListMods")(...rest),
+    LoadOrder: (...rest: unknown[]) =>
+      stubFor("ModCommands", "LoadOrder")(...rest),
+    ModPath: (...rest: unknown[]) => stubFor("ModCommands", "ModPath")(...rest),
+    RefreshMods: (...rest: unknown[]) =>
+      stubFor("ModCommands", "RefreshMods")(...rest),
+    RelinkMod: (...rest: unknown[]) =>
+      stubFor("ModCommands", "RelinkMod")(...rest),
+    ReorderMods: (...rest: unknown[]) =>
+      stubFor("ModCommands", "ReorderMods")(...rest),
+    ResolveConflict: (...rest: unknown[]) =>
+      stubFor("ModCommands", "ResolveConflict")(...rest),
+    ShareLinkForMod: (...rest: unknown[]) =>
+      stubFor("ModCommands", "ShareLinkForMod")(...rest),
+    SymlinkStatus: (...rest: unknown[]) =>
+      stubFor("ModCommands", "SymlinkStatus")(...rest),
+    UninstallModWithOptions: (...rest: unknown[]) =>
+      stubFor("ModCommands", "UninstallModWithOptions")(...rest),
+    UpdateMod: (...rest: unknown[]) =>
+      stubFor("ModCommands", "UpdateMod")(...rest),
+    UpdateModHooks: (...rest: unknown[]) =>
+      stubFor("ModCommands", "UpdateModHooks")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/p2psharecommands",
+  () => ({
+    AcceptShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "AcceptShare")(...rest),
+    AwaitRejectedShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "AwaitRejectedShare")(...rest),
+    AwaitShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "AwaitShare")(...rest),
+    CancelShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "CancelShare")(...rest),
+    CreateShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "CreateShare")(...rest),
+    DefaultSTUNServers: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "DefaultSTUNServers")(...rest),
+    DiscardShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "DiscardShare")(...rest),
+    GetShareSession: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "GetShareSession")(...rest),
+    InstallShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "InstallShare")(...rest),
+    ListShareSessions: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "ListShareSessions")(...rest),
+    PreviewShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "PreviewShare")(...rest),
+    RejectShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "RejectShare")(...rest),
+    SendShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "SendShare")(...rest),
+    ValidateAnswerShare: (...rest: unknown[]) =>
+      stubFor("P2PShareCommands", "ValidateAnswerShare")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/pathcommands",
+  () => ({
+    ChooseDirectory: (...rest: unknown[]) =>
+      stubFor("PathCommands", "ChooseDirectory")(...rest),
+    ChooseFile: (...rest: unknown[]) =>
+      stubFor("PathCommands", "ChooseFile")(...rest),
+    RevealDirectory: (...rest: unknown[]) =>
+      stubFor("PathCommands", "RevealDirectory")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/sourcecommands",
+  () => ({
+    AuthenticateSource: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "AuthenticateSource")(...rest),
+    ClearSourceAPIKey: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "ClearSourceAPIKey")(...rest),
+    GetSourceMod: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "GetSourceMod")(...rest),
+    InspectDroppedPath: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "InspectDroppedPath")(...rest),
+    ListSources: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "ListSources")(...rest),
+    SearchAll: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "SearchAll")(...rest),
+    SearchSource: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "SearchSource")(...rest),
+    SetSourceAPIKey: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "SetSourceAPIKey")(...rest),
+    SetSourceAuthenticated: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "SetSourceAuthenticated")(...rest),
+    SourceInfo: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "SourceInfo")(...rest),
+    TestSourceConnection: (...rest: unknown[]) =>
+      stubFor("SourceCommands", "TestSourceConnection")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/internal/commands/sourcelinkcommands",
+  () => ({
+    LinkTargets: (...rest: unknown[]) =>
+      stubFor("SourceLinkCommands", "LinkTargets")(...rest),
+    ModSourceLink: (...rest: unknown[]) =>
+      stubFor("SourceLinkCommands", "ModSourceLink")(...rest),
+    ModSourceLinks: (...rest: unknown[]) =>
+      stubFor("SourceLinkCommands", "ModSourceLinks")(...rest),
+    OpenModSource: (...rest: unknown[]) =>
+      stubFor("SourceLinkCommands", "OpenModSource")(...rest),
+    WriteModManifest: (...rest: unknown[]) =>
+      stubFor("SourceLinkCommands", "WriteModManifest")(...rest),
+  })
+);
+vi.mock(
+  "@bindings/github.com/ChocolateNao/darktide-mod-manager/pkg/domain/models",
+  () => ({
+    ModHooks: { createFrom: (value: unknown) => value },
+  })
+);
 
 /** These five build their own argument (model class, wire query, options
  * literal), so the arity is spelled out. */
@@ -385,7 +428,11 @@ const wrappers: Record<string, [string, string, unknown[]]> = {
     ["dmm://p2p/x", "no thanks"],
   ],
   awaitRejectedShare: ["P2PShareCommands", "AwaitRejectedShare", ["offer-1"]],
-  sendShare: ["P2PShareCommands", "SendShare", ["offer-1", "dmm://share/p2p/answer/v1/y"]],
+  sendShare: [
+    "P2PShareCommands",
+    "SendShare",
+    ["offer-1", "dmm://share/p2p/answer/v1/y"],
+  ],
   validateAnswerLink: [
     "P2PShareCommands",
     "ValidateAnswerShare",
@@ -423,6 +470,7 @@ const wrappers: Record<string, [string, string, unknown[]]> = {
   hookTimeoutMs: ["Lifecycle", "HookTimeout", [{}, {}]],
   validateHookScript: ["Lifecycle", "ValidateHookScript", [{}, {}]],
   cancelAll: ["Lifecycle", "CancelAll", []],
+  checkForUpdates: ["Lifecycle", "CheckForUpdates", []],
   stopped: ["Lifecycle", "Stopped", []],
   appVersion: ["Lifecycle", "Version", []],
 };
@@ -470,7 +518,9 @@ describe("bridge client", () => {
     const stub = stubFor("ConfigCommands", "UpdateConfig");
     stub.mockClear();
 
-    await expect(api.updateConfig(minimalConfig())).rejects.toThrow("wails stub");
+    await expect(api.updateConfig(minimalConfig())).rejects.toThrow(
+      "wails stub"
+    );
 
     expect(stub).toHaveBeenCalledTimes(1);
     const posted = stub.mock.calls[0][0] as {
@@ -523,4 +573,25 @@ describe("bridge client", () => {
       recognised: true,
     });
   });
+});
+
+describe("void bridge wrappers", () => {
+  it.each([
+    ["cancelShare", "P2PShareCommands", "CancelShare", "offer-1"],
+    ["testSourceConnection", "SourceCommands", "TestSourceConnection", "nexus"],
+  ] as const)(
+    "%s resolves when Wails returns an empty object",
+    async (name, moduleName, fnName, arg) => {
+      const api = (await import("./client")) as unknown as Record<
+        string,
+        (...rest: unknown[]) => Promise<unknown>
+      >;
+      const stub = stubFor(moduleName, fnName);
+      stub.mockClear();
+      stub.mockResolvedValueOnce({} as never);
+
+      await expect(api[name](arg)).resolves.toBeNull();
+      expect(stub).toHaveBeenCalledTimes(1);
+    }
+  );
 });
