@@ -191,6 +191,56 @@ func TestP2PShareRoundTrip(t *testing.T) {
 	require.Error(t, err, "the session survived installation")
 }
 
+// TestP2PShareRoundTripLocally: one manager can be both ends, which is what a
+// user does when they paste their own offer and answer links back into the same
+// window. Both records share an offer id and must coexist.
+func TestP2PShareRoundTripLocally(t *testing.T) {
+	service, installer := p2pServiceFor(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	mod := installedMod(t, "local-mod", map[string]string{
+		"mod.toml":      "id = \"local-mod\"\n",
+		"scripts/a.lua": "print('local')\n",
+	})
+
+	link, err := service.CreateShare(ctx, []domain.Mod{mod}, domain.P2PCreateOptions{})
+	require.NoError(t, err, "create: %v", err)
+
+	answer, err := service.AcceptOffer(ctx, link.Link, "same machine")
+	require.NoError(t, err, "accept: %v", err)
+
+	sessions := service.ListShareSessions(ctx)
+	require.Len(t, sessions, 2, "both ends must stay in the session list: %+v", sessions)
+
+	sendErr := make(chan error, 1)
+	recvErr := make(chan error, 1)
+
+	go func() { sendErr <- service.SendShare(ctx, link.Offer.OfferID, answer.Link) }()
+	go func() { recvErr <- service.AwaitShare(ctx, answer.OfferID) }()
+
+	require.NoError(t, <-sendErr, "send")
+	require.NoError(t, <-recvErr, "receive")
+
+	for _, session := range service.ListShareSessions(ctx) {
+		require.Equal(t, domain.P2PShareStateCompleted, session.State,
+			"%s session state", session.Role)
+		require.Equal(t, session.TotalSize, session.TransferredBytes,
+			"%s session bytes", session.Role)
+	}
+
+	installed, err := service.InstallShare(ctx, answer.OfferID, domain.InstallOptions{})
+	require.NoError(t, err, "install: %v", err)
+	require.Len(t, installed, 1)
+	require.Len(t, installer.archives, 1)
+
+	// Installing removes the recipient record only; the sender's completed row stays.
+	sessions = service.ListShareSessions(ctx)
+	require.Len(t, sessions, 1)
+	require.Equal(t, p2pRoleSender, sessions[0].Role)
+}
+
 // TestP2PShareRejectReachesTheSender covers the deadlock case: the answer link has
 // to come back before anything can be delivered, and nothing may block meanwhile.
 func TestP2PShareRejectReachesTheSender(t *testing.T) {
@@ -466,7 +516,7 @@ func TestP2PShareCloseClearsStaging(t *testing.T) {
 func stagingOf(t *testing.T, service *P2PShareService, offerID string) string {
 	t.Helper()
 
-	record, err := service.store.load(offerID)
+	record, err := service.store.load(offerID, p2pRoleSender)
 	require.NoError(t, err, "load %s: %v", offerID, err)
 
 	return record.stageDir

@@ -513,7 +513,7 @@ func (s *P2PShareService) deliverRejection(
 		Offer:  session.offer,
 	}, reason)
 
-	defer s.store.remove(session.offerID, true)
+	defer s.store.remove(session.offerID, session.role, true)
 	defer session.signal()
 	// The session is dropped either way: there are no archives to install, and a
 	// rejected share left in memory is one per link the user ever declined. The
@@ -523,7 +523,7 @@ func (s *P2PShareService) deliverRejection(
 		session.rejectErr = appErrors.New(appErrors.ErrCodeShareRevoked,
 			"the refusal did not reach the sender: %s", err)
 
-		s.store.mark(session.offerID, domain.P2PShareStateFailed, session.rejectErr.Error())
+		s.store.mark(session.offerID, session.role, domain.P2PShareStateFailed, session.rejectErr.Error())
 		// Background goroutine: nothing receives this error unless the sender waits on it.
 		s.logger.Error().
 			Str("op", "p2p-share").
@@ -534,7 +534,7 @@ func (s *P2PShareService) deliverRejection(
 		return
 	}
 
-	s.store.mark(session.offerID, domain.P2PShareStateRejected, reason)
+	s.store.mark(session.offerID, session.role, domain.P2PShareStateRejected, reason)
 
 	s.logger.Info().
 		Str("op", "p2p-share").
@@ -551,7 +551,7 @@ func (s *P2PShareService) AwaitRejection(ctx context.Context, offerID string) er
 		return appErrors.ErrInvalidArgument
 	}
 
-	session, err := s.store.load(offerID)
+	session, err := s.store.load(offerID, p2pRoleRecipient)
 	if err != nil {
 		return err
 	}
@@ -575,14 +575,9 @@ func (s *P2PShareService) SendShare(ctx context.Context, offerID, answerLink str
 		return appErrors.ErrInvalidArgument
 	}
 
-	rec, err := s.store.load(offerID)
+	rec, err := s.store.load(offerID, p2pRoleSender)
 	if err != nil {
 		return err
-	}
-
-	if rec.role != p2pRoleSender {
-		return appErrors.New(appErrors.ErrCodeInvalidArgument,
-			"share %s is a recipient session, not a sender session", offerID)
 	}
 
 	if err := s.checkLive(rec); err != nil {
@@ -605,13 +600,13 @@ func (s *P2PShareService) SendShare(ctx context.Context, offerID, answerLink str
 		return wrapTransport(err, "apply the recipient's answer")
 	}
 
-	s.store.mark(offerID, domain.P2PShareStateConnecting, "")
+	s.store.mark(offerID, rec.role, domain.P2PShareStateConnecting, "")
 
 	session := p2p.Session{Peer: rec.peer, Secret: rec.secret, Offer: rec.offer}
 	start := s.now()
-	transferErr := p2p.Send(ctx, session, rec.stageDir, s.progressReporter(offerID))
+	transferErr := p2p.Send(ctx, session, rec.stageDir, s.progressReporter(offerID, rec.role))
 
-	s.finish(offerID, transferErr)
+	s.finish(offerID, rec.role, transferErr)
 
 	if transferErr != nil {
 		return translateTransferError(transferErr)
@@ -636,14 +631,9 @@ func (s *P2PShareService) ValidateAnswerLink(_ context.Context, offerID, answerL
 		return appErrors.ErrInvalidArgument
 	}
 
-	rec, err := s.store.load(offerID)
+	rec, err := s.store.load(offerID, p2pRoleSender)
 	if err != nil {
 		return err
-	}
-
-	if rec.role != p2pRoleSender {
-		return appErrors.New(appErrors.ErrCodeInvalidArgument,
-			"share %s is a recipient session, not a sender session", offerID)
 	}
 
 	answer, err := p2p.OpenAnswer(answerLink)
@@ -667,21 +657,16 @@ func (s *P2PShareService) AwaitShare(ctx context.Context, offerID string) error 
 		return appErrors.ErrInvalidArgument
 	}
 
-	rec, err := s.store.load(offerID)
+	rec, err := s.store.load(offerID, p2pRoleRecipient)
 	if err != nil {
 		return err
 	}
 
-	if rec.role != p2pRoleRecipient {
-		return appErrors.New(appErrors.ErrCodeInvalidArgument,
-			"share %s is a sender session, not a recipient session", offerID)
-	}
-
 	session := p2p.Session{Peer: rec.peer, Secret: rec.secret, Offer: rec.offer}
 	start := s.now()
-	transferErr := p2p.Receive(ctx, session, rec.stageDir, s.progressReporter(offerID))
+	transferErr := p2p.Receive(ctx, session, rec.stageDir, s.progressReporter(offerID, rec.role))
 
-	s.finish(offerID, transferErr)
+	s.finish(offerID, rec.role, transferErr)
 
 	if transferErr != nil {
 		return translateTransferError(transferErr)
@@ -715,14 +700,9 @@ func (s *P2PShareService) InstallShare(
 		return nil, appErrors.ErrInvalidArgument
 	}
 
-	rec, err := s.store.load(offerID)
+	rec, err := s.store.load(offerID, p2pRoleRecipient)
 	if err != nil {
 		return nil, err
-	}
-
-	if rec.role != p2pRoleRecipient {
-		return nil, appErrors.New(appErrors.ErrCodeInvalidArgument,
-			"share %s is a sender session, not a recipient session", offerID)
 	}
 
 	if rec.state != domain.P2PShareStateCompleted {
@@ -789,7 +769,7 @@ func (s *P2PShareService) InstallShare(
 
 	// The archives are a full copy of every shared mod; leaving them would let every
 	// share ever received accumulate.
-	s.store.remove(offerID, true)
+	s.store.remove(offerID, rec.role, true)
 
 	s.logger.Info().
 		Str("op", "p2p-share").
@@ -810,7 +790,7 @@ func (s *P2PShareService) DiscardShare(_ context.Context, offerID string) error 
 		return appErrors.ErrInvalidArgument
 	}
 
-	if _, ok := s.store.peek(offerID); !ok {
+	if _, ok := s.store.peek(offerID, p2pRoleRecipient); !ok {
 		return appErrors.New(
 			appErrors.ErrCodeShareNotFound,
 			"share %s is not in this session",
@@ -818,7 +798,7 @@ func (s *P2PShareService) DiscardShare(_ context.Context, offerID string) error 
 		)
 	}
 
-	s.store.remove(offerID, true)
+	s.store.remove(offerID, p2pRoleRecipient, true)
 
 	s.logger.Info().Str("op", "p2p-share").Str("offer_id", offerID).Msg("p2p share discarded")
 
@@ -833,8 +813,7 @@ func (s *P2PShareService) CancelShare(_ context.Context, offerID string) error {
 		return appErrors.ErrInvalidArgument
 	}
 
-	rec, ok := s.store.peek(offerID)
-	if !ok {
+	if _, ok := s.store.peekAny(offerID); !ok {
 		return appErrors.New(
 			appErrors.ErrCodeShareNotFound,
 			"share %s is not in this session",
@@ -842,9 +821,7 @@ func (s *P2PShareService) CancelShare(_ context.Context, offerID string) error {
 		)
 	}
 
-	_ = rec.peer.Close()
-
-	s.store.remove(offerID, true)
+	s.store.removeOffer(offerID, true)
 
 	s.logger.Info().Str("op", "p2p-share").Str("offer_id", offerID).Msg("p2p share cancelled")
 
@@ -860,7 +837,7 @@ func (s *P2PShareService) GetShareSession(
 		return nil, appErrors.ErrInvalidArgument
 	}
 
-	rec, ok := s.store.peek(offerID)
+	rec, ok := s.store.peekAny(offerID)
 	if !ok {
 		return nil, appErrors.New(
 			appErrors.ErrCodeShareNotFound,
@@ -948,7 +925,7 @@ func (s *P2PShareService) checkLive(rec *p2pShareRecord) error {
 	}
 
 	if s.now().After(*rec.offer.ExpiresAt) {
-		s.store.mark(rec.offerID, domain.P2PShareStateExpired, "the share link expired")
+		s.store.mark(rec.offerID, rec.role, domain.P2PShareStateExpired, "the share link expired")
 
 		return appErrors.Wrap(domain.ErrShareExpired, appErrors.ErrCodeShareExpired,
 			"this share link expired at %s", rec.offer.ExpiresAt.Format(time.RFC3339))
@@ -995,10 +972,10 @@ func (s *P2PShareService) newRecipientRecord(
 	return rec
 }
 
-// finish records the outcome of a transfer.
-func (s *P2PShareService) finish(offerID string, err error) {
+// finish records the outcome of a transfer for one end of the share.
+func (s *P2PShareService) finish(offerID, role string, err error) {
 	if err == nil {
-		s.store.mark(offerID, domain.P2PShareStateCompleted, "")
+		s.store.mark(offerID, role, domain.P2PShareStateCompleted, "")
 
 		return
 	}
@@ -1006,20 +983,20 @@ func (s *P2PShareService) finish(offerID string, err error) {
 	// A refusal is a decision, not a fault, and gets its own state so the UI can
 	// point at the source links instead of showing a retry button.
 	if errors.Is(err, p2p.ErrPeerRejected) {
-		s.store.mark(offerID, domain.P2PShareStateRejected, err.Error())
+		s.store.mark(offerID, role, domain.P2PShareStateRejected, err.Error())
 
 		return
 	}
 
-	s.store.mark(offerID, domain.P2PShareStateFailed, err.Error())
+	s.store.mark(offerID, role, domain.P2PShareStateFailed, err.Error())
 }
 
 // progressReporter returns the callback the protocol hands progress to.
-func (s *P2PShareService) progressReporter(offerID string) p2p.ProgressFunc {
+func (s *P2PShareService) progressReporter(offerID, role string) p2p.ProgressFunc {
 	return func(p domain.P2PTransferProgress) {
 		transferred := p.BytesSent + p.BytesReceived
 
-		s.store.advance(offerID, transferred, domain.P2PShareStateTransferring)
+		s.store.advance(offerID, role, transferred, domain.P2PShareStateTransferring)
 	}
 }
 
@@ -1449,13 +1426,24 @@ func (r *p2pShareRecord) snapshot(now time.Time) domain.P2PShareSession {
 // through the callers that mutate a record would mean eight call sites each
 // remembering to announce themselves.
 type p2pSessionStore struct {
-	records map[string]*p2pShareRecord
+	records map[p2pShareKey]*p2pShareRecord
 	sink    EventSink
 	mu      sync.Mutex
 }
 
+// p2pShareKey keeps the two ends of a local transfer apart: one machine can
+// offer a share to itself, and both records carry the same offer id.
+type p2pShareKey struct {
+	offerID string
+	role    string
+}
+
+func keyFor(offerID, role string) p2pShareKey {
+	return p2pShareKey{offerID: offerID, role: role}
+}
+
 func newP2PSessionStore(sink EventSink) *p2pSessionStore {
-	return &p2pSessionStore{records: make(map[string]*p2pShareRecord), sink: sink}
+	return &p2pSessionStore{records: make(map[p2pShareKey]*p2pShareRecord), sink: sink}
 }
 
 // publish announces a state transition. It runs without the store lock held: the
@@ -1484,10 +1472,10 @@ func firstOrEmpty(ids []string) string {
 	return ids[0]
 }
 
-// add stores a record, replacing any earlier one with the same offer id.
+// add stores a record, replacing any earlier one for the same end of a share.
 func (s *p2pSessionStore) add(rec *p2pShareRecord) {
 	s.mu.Lock()
-	s.records[rec.offerID] = rec
+	s.records[keyFor(rec.offerID, rec.role)] = rec
 	s.mu.Unlock()
 
 	s.publish(rec)
@@ -1495,11 +1483,11 @@ func (s *p2pSessionStore) add(rec *p2pShareRecord) {
 
 // load returns a record for reading. The record itself is shared, so callers must
 // not mutate it; every field that changes goes through the mutating helpers below.
-func (s *p2pSessionStore) load(offerID string) (*p2pShareRecord, error) {
+func (s *p2pSessionStore) load(offerID, role string) (*p2pShareRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	rec, ok := s.records[offerID]
+	rec, ok := s.records[keyFor(offerID, role)]
 	if !ok {
 		return nil, appErrors.New(
 			appErrors.ErrCodeShareNotFound,
@@ -1511,21 +1499,36 @@ func (s *p2pSessionStore) load(offerID string) (*p2pShareRecord, error) {
 	return rec, nil
 }
 
-// peek returns a record if it exists.
-func (s *p2pSessionStore) peek(offerID string) (*p2pShareRecord, bool) {
+// peek returns a record for one role if it exists.
+func (s *p2pSessionStore) peek(offerID, role string) (*p2pShareRecord, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	rec, ok := s.records[offerID]
+	rec, ok := s.records[keyFor(offerID, role)]
 
 	return rec, ok
 }
 
+// peekAny returns either end of a share, preferring the sender's record.
+func (s *p2pSessionStore) peekAny(offerID string) (*p2pShareRecord, bool) {
+	for _, role := range []string{p2pRoleSender, p2pRoleRecipient} {
+		if rec, ok := s.peek(offerID, role); ok {
+			return rec, true
+		}
+	}
+
+	return nil, false
+}
+
 // mark sets a terminal-or-not state and its explanation.
-func (s *p2pSessionStore) mark(offerID string, state domain.P2PShareState, reason string) {
+func (s *p2pSessionStore) mark(
+	offerID, role string,
+	state domain.P2PShareState,
+	reason string,
+) {
 	s.mu.Lock()
 
-	rec, ok := s.records[offerID]
+	rec, ok := s.records[keyFor(offerID, role)]
 	if !ok {
 		s.mu.Unlock()
 
@@ -1541,10 +1544,14 @@ func (s *p2pSessionStore) mark(offerID string, state domain.P2PShareState, reaso
 }
 
 // advance publishes transfer progress.
-func (s *p2pSessionStore) advance(offerID string, transferred int64, state domain.P2PShareState) {
+func (s *p2pSessionStore) advance(
+	offerID, role string,
+	transferred int64,
+	state domain.P2PShareState,
+) {
 	s.mu.Lock()
 
-	rec, ok := s.records[offerID]
+	rec, ok := s.records[keyFor(offerID, role)]
 	if !ok {
 		s.mu.Unlock()
 
@@ -1567,21 +1574,44 @@ func (s *p2pSessionStore) advance(offerID string, transferred int64, state domai
 	s.publish(rec)
 }
 
-// remove drops a record, optionally deleting its staging directory.
-func (s *p2pSessionStore) remove(offerID string, removeFiles bool) {
+// remove drops one end of a share, optionally deleting its staging directory.
+func (s *p2pSessionStore) remove(offerID, role string, removeFiles bool) {
 	s.mu.Lock()
 
-	rec, ok := s.records[offerID]
+	key := keyFor(offerID, role)
+	rec, ok := s.records[key]
 	if ok {
-		delete(s.records, offerID)
+		delete(s.records, key)
 	}
 
 	s.mu.Unlock()
 
-	if !ok {
-		return
+	if ok {
+		teardownRecord(rec, removeFiles)
+	}
+}
+
+// removeOffer drops both ends of a share, as cancelling it does.
+func (s *p2pSessionStore) removeOffer(offerID string, removeFiles bool) {
+	s.mu.Lock()
+
+	var dropped []*p2pShareRecord
+	for key, rec := range s.records {
+		if key.offerID == offerID {
+			dropped = append(dropped, rec)
+			delete(s.records, key)
+		}
 	}
 
+	s.mu.Unlock()
+
+	for _, rec := range dropped {
+		teardownRecord(rec, removeFiles)
+	}
+}
+
+// teardownRecord releases the peer connection and, when asked, its staging.
+func teardownRecord(rec *p2pShareRecord, removeFiles bool) {
 	// Close the peer here so every path that drops a session releases its
 	// connection; a discarded share kept reading on its sockets after the fact.
 	_ = rec.peer.Close()
@@ -1617,7 +1647,7 @@ func (s *p2pSessionStore) drain(teardown func(rec *p2pShareRecord)) {
 		records = append(records, rec)
 	}
 
-	s.records = make(map[string]*p2pShareRecord)
+	s.records = make(map[p2pShareKey]*p2pShareRecord)
 
 	s.mu.Unlock()
 
