@@ -40,4 +40,10 @@ jobs:
 
       - uses: extractions/setup-just@v4
 
+      - name: Install Linux GUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
       - run: just check-backend

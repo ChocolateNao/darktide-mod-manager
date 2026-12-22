@@ -29,6 +29,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      - name: Install Linux GUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
       - run: just check-frontend
 
       # The root package embeds frontend/dist, which is not committed.
