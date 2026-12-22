@@ -67,6 +67,7 @@ func loggingConfig(cfg *domain.Config, opts LoggingOptions) logging.Config {
 		out.MaxAgeDays = cfg.Logging.MaxAgeDays
 		out.Compress = cfg.Logging.Compress
 		out.Directory = cfg.Logging.Directory
+		out.Redact = append(out.Redact, cfg.Logging.Redact...)
 	}
 
 	if level := strings.TrimSpace(opts.Level); level != "" {
