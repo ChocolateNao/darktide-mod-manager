@@ -112,6 +112,7 @@ func main() {
 			payload["x"] = details.X
 			payload["y"] = details.Y
 		}
+
 		app.Event.Emit(filesDroppedEventName, payload)
 	})
 
@@ -209,6 +210,7 @@ func (l *lifecycle) CheckForUpdates() {
 				l.logger.Error().Err(err).Str("op", "app_update_manual").Msg("app update failed")
 				return
 			}
+
 			fmt.Fprintf(os.Stderr, "app update failed: %v\n", err)
 		}
 	}()

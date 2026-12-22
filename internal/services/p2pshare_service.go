@@ -523,7 +523,12 @@ func (s *P2PShareService) deliverRejection(
 		session.rejectErr = appErrors.New(appErrors.ErrCodeShareRevoked,
 			"the refusal did not reach the sender: %s", err)
 
-		s.store.mark(session.offerID, session.role, domain.P2PShareStateFailed, session.rejectErr.Error())
+		s.store.mark(
+			session.offerID,
+			session.role,
+			domain.P2PShareStateFailed,
+			session.rejectErr.Error(),
+		)
 		// Background goroutine: nothing receives this error unless the sender waits on it.
 		s.logger.Error().
 			Str("op", "p2p-share").
@@ -1579,6 +1584,7 @@ func (s *p2pSessionStore) remove(offerID, role string, removeFiles bool) {
 	s.mu.Lock()
 
 	key := keyFor(offerID, role)
+
 	rec, ok := s.records[key]
 	if ok {
 		delete(s.records, key)
@@ -1596,9 +1602,11 @@ func (s *p2pSessionStore) removeOffer(offerID string, removeFiles bool) {
 	s.mu.Lock()
 
 	var dropped []*p2pShareRecord
+
 	for key, rec := range s.records {
 		if key.offerID == offerID {
 			dropped = append(dropped, rec)
+
 			delete(s.records, key)
 		}
 	}

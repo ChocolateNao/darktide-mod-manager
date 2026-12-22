@@ -43,10 +43,10 @@ type mutedDebugLogger struct {
 	inner logging.LeveledLogger
 }
 
-func (l mutedDebugLogger) Trace(string)          {}
-func (l mutedDebugLogger) Tracef(string, ...any) {}
-func (l mutedDebugLogger) Debug(string)          {}
-func (l mutedDebugLogger) Debugf(string, ...any) {}
+func (l mutedDebugLogger) Trace(string)              {}
+func (l mutedDebugLogger) Tracef(string, ...any)     {}
+func (l mutedDebugLogger) Debug(string)              {}
+func (l mutedDebugLogger) Debugf(string, ...any)     {}
 func (l mutedDebugLogger) Info(msg string)           { l.inner.Info(msg) }
 func (l mutedDebugLogger) Infof(f string, a ...any)  { l.inner.Infof(f, a...) }
 func (l mutedDebugLogger) Warn(msg string)           { l.inner.Warn(msg) }

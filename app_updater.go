@@ -20,16 +20,19 @@ func initAppUpdater(app *application.App) (*updater.Updater, error) {
 	if app == nil {
 		return nil, errors.New("application is nil")
 	}
+
 	provider, err := appupdate.NewGitHubProvider(appupdate.GUIAssetMatcher)
 	if err != nil {
 		return nil, err
 	}
+
 	if err := app.Updater.Init(updater.Config{
 		CurrentVersion: appupdate.NormalizeVersion(api.Version),
 		Providers:      []updater.Provider{provider},
 	}); err != nil {
 		return nil, err
 	}
+
 	return app.Updater, nil
 }
 
@@ -39,18 +42,22 @@ func startAutoUpdate(ctx context.Context, u *updater.Updater, onError func(error
 	if u == nil {
 		return
 	}
+
 	go func() {
 		first := time.NewTimer(appUpdateFirstDelay)
 		defer first.Stop()
+
 		select {
 		case <-ctx.Done():
 			return
 		case <-first.C:
 		}
+
 		runAutoUpdateCheck(ctx, u, onError)
 
 		ticker := time.NewTicker(appUpdateInterval)
 		defer ticker.Stop()
+
 		for {
 			select {
 			case <-ctx.Done():
@@ -68,11 +75,14 @@ func runAutoUpdateCheck(ctx context.Context, u *updater.Updater, onError func(er
 		if onError != nil && ctx.Err() == nil {
 			onError(err)
 		}
+
 		return
 	}
+
 	if release == nil {
 		return
 	}
+
 	if err := u.CheckAndInstall(ctx); err != nil && onError != nil && ctx.Err() == nil {
 		onError(err)
 	}

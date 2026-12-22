@@ -199,6 +199,7 @@ func newActionsShowCommand(s *session) *cobra.Command {
 			}
 
 			runnable := false
+
 			for _, entry := range available {
 				if entry.ID == action.ID {
 					runnable = true

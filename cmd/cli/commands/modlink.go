@@ -159,7 +159,12 @@ func newModImportLinkCommand(s *session) *cobra.Command {
 		"install mode: mods_folder (default) or game_root",
 	)
 	command.Flags().BoolVar(&force, "force", false, "reinstall over an existing install")
-	command.Flags().BoolVar(&purgeCache, "purge-cache", false, "delete the archive once it is extracted")
+	command.Flags().BoolVar(
+		&purgeCache,
+		"purge-cache",
+		false,
+		"delete the archive once it is extracted",
+	)
 
 	return command
 }

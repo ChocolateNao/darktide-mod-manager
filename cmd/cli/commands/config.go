@@ -168,7 +168,11 @@ func newConfigOpenCommand(s *session) *cobra.Command {
 			}
 
 			dir := filepath.Dir(path)
-			if err := platform.OpenDirectory(cmd.Context(), domain.CurrentPlatform(), dir); err != nil {
+			if err := platform.OpenDirectory(
+				cmd.Context(),
+				domain.CurrentPlatform(),
+				dir,
+			); err != nil {
 				return err
 			}
 
@@ -303,8 +307,18 @@ func newConfigResetCommand(s *session) *cobra.Command {
 		},
 	}
 	command.Flags().BoolVar(&confirmed, "yes", false, "confirm deleting data")
-	command.Flags().BoolVar(&modData, "mod-data", false, "delete installed mods, cache and share records")
-	command.Flags().BoolVar(&resetConfig, "settings", false, "reset the configuration file to defaults")
+	command.Flags().BoolVar(
+		&modData,
+		"mod-data",
+		false,
+		"delete installed mods, cache and share records",
+	)
+	command.Flags().BoolVar(
+		&resetConfig,
+		"settings",
+		false,
+		"reset the configuration file to defaults",
+	)
 
 	return command
 }

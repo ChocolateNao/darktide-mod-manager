@@ -594,6 +594,7 @@ func newModFilesCommand(s *session) *cobra.Command {
 			}
 
 			table := NewTable("TYPE", "SIZE", "PATH")
+
 			for _, file := range files {
 				kind, size := "file", humanSize(file.Size)
 				if file.IsDir {
@@ -796,6 +797,7 @@ func newModOpenCommand(s *session) *cobra.Command {
 			}
 
 			ctx := cmd.Context()
+
 			path, err := client.ModPath(ctx, args[0])
 			if err != nil {
 				return err

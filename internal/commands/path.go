@@ -54,6 +54,7 @@ func (p *PathCommands) ChooseDirectory(start string) (string, bool, error) {
 	if p.Stopped() {
 		return "", false, errShutDown()
 	}
+
 	app := application.Get()
 	if app == nil {
 		return "", false, p.fail(errors.New("window runtime unavailable"), "choose a folder")
@@ -86,6 +87,7 @@ func (p *PathCommands) ChooseFile(start string, patterns []string) (string, erro
 	if p.Stopped() {
 		return "", errShutDown()
 	}
+
 	app := application.Get()
 	if app == nil {
 		return "", p.fail(errors.New("window runtime unavailable"), "choose a file")

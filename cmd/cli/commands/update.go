@@ -29,11 +29,11 @@ var newSelfUpdater = func(version string) (selfUpdater, error) {
 
 type selfUpdateView struct {
 	CurrentVersion string `json:"current_version"`
-	Available      bool   `json:"available"`
 	Version        string `json:"version,omitempty"`
 	Name           string `json:"name,omitempty"`
 	PublishedAt    string `json:"published_at,omitempty"`
 	Notes          string `json:"release_notes,omitempty"`
+	Available      bool   `json:"available"`
 }
 
 func newUpdateCommand(s *session) *cobra.Command {
@@ -64,6 +64,7 @@ func newUpdateCommand(s *session) *cobra.Command {
 			}
 
 			current := up.CurrentVersion()
+
 			view := selfUpdateView{CurrentVersion: current, Available: release != nil}
 			if release != nil {
 				view.Version = release.Version
@@ -84,6 +85,7 @@ func newUpdateCommand(s *session) *cobra.Command {
 
 				_, err = fmt.Fprintf(s.env.Out,
 					"update available: %s (installed %s)\n", release.Version, current)
+
 				return err
 			}
 
@@ -128,7 +130,11 @@ func requireReleaseChecksum(release *updater.Release) error {
 		if release != nil {
 			version = release.Version
 		}
-		return fmt.Errorf("release %s has no SHA-256 checksum; refusing an unverified update", version)
+
+		return fmt.Errorf(
+			"release %s has no SHA-256 checksum; refusing an unverified update",
+			version,
+		)
 	}
 
 	return nil

@@ -155,7 +155,10 @@ func newShareP2PCreateCommand(s *session) *cobra.Command {
 					return nil
 				}
 
-				fmt.Fprintf(s.env.Err, "\nPaste the recipient's answer link (dmm://share/p2p/answer/...): ")
+				fmt.Fprintf(
+					s.env.Err,
+					"\nPaste the recipient's answer link (dmm://share/p2p/answer/...): ",
+				)
 
 				answer, err = readAnswerLink(s.env.In)
 				if err != nil {
@@ -613,7 +616,11 @@ func newShareP2PValidateCommand(s *session) *cobra.Command {
 			}
 
 			offerID := strings.TrimSpace(args[0])
-			if err := client.ValidateAnswerP2PShare(cmd.Context(), offerID, strings.TrimSpace(args[1])); err != nil {
+			if err := client.ValidateAnswerP2PShare(
+				cmd.Context(),
+				offerID,
+				strings.TrimSpace(args[1]),
+			); err != nil {
 				return err
 			}
 
@@ -642,7 +649,11 @@ func newShareP2PSendCommand(s *session) *cobra.Command {
 			}
 
 			offerID := strings.TrimSpace(args[0])
-			if err := client.SendP2PShare(cmd.Context(), offerID, strings.TrimSpace(args[1])); err != nil {
+			if err := client.SendP2PShare(
+				cmd.Context(),
+				offerID,
+				strings.TrimSpace(args[1]),
+			); err != nil {
 				return err
 			}
 
@@ -730,6 +741,7 @@ func newShareP2PSessionCommand(s *session) *cobra.Command {
 			}
 
 			offerID := strings.TrimSpace(args[0])
+
 			session, err := client.GetP2PShareSession(cmd.Context(), offerID)
 			if err != nil {
 				return err
@@ -741,6 +753,7 @@ func newShareP2PSessionCommand(s *session) *cobra.Command {
 				}
 
 				_, err = fmt.Fprintf(s.env.Out, "No share %s in this session.\n", offerID)
+
 				return err
 			}
 
@@ -756,7 +769,12 @@ func newShareP2PSessionCommand(s *session) *cobra.Command {
 			fields.Set("state", view.State)
 			fields.SetOrDash("peer", view.Peer)
 			fields.Setf("mods", "%d", view.ModCount)
-			fields.Setf("received", "%s / %s", humanSize(view.Transferred), humanSize(view.TotalSize))
+			fields.Setf(
+				"received",
+				"%s / %s",
+				humanSize(view.Transferred),
+				humanSize(view.TotalSize),
+			)
 			fields.Set("created", view.CreatedAt)
 			fields.SetOrDash("expires", view.ExpiresAt)
 			fields.SetOrDash("reason", view.Reason)

@@ -19,10 +19,12 @@ const (
 // against SemVer-style versions without one.
 func NormalizeVersion(version string) string {
 	version = strings.TrimSpace(version)
+
 	version = strings.TrimPrefix(version, "v")
 	if version == "" {
 		return "dev"
 	}
+
 	return version
 }
 
@@ -39,26 +41,33 @@ func NewGitHubProvider(matcher github.AssetMatcher) (*github.Provider, error) {
 // CLI binaries and installers that share the release.
 func GUIAssetMatcher(req updater.CheckRequest, assets []github.ReleaseAsset) int {
 	platform := strings.ToLower(req.Platform)
+
 	arch := strings.ToLower(req.Arch)
 	for i, asset := range assets {
 		name := strings.ToLower(asset.Name)
 		if !strings.HasPrefix(name, "darktide-mod-manager-") {
 			continue
 		}
+
 		if strings.HasSuffix(name, ".dmg") || strings.HasSuffix(name, ".sig") || strings.HasSuffix(name, ".asc") ||
 			strings.Contains(name, "installer") || strings.Contains(name, "checksum") ||
-			strings.Contains(name, "sha256sums") || strings.HasSuffix(name, ".sha256") ||
+			strings.Contains(name, "sha256sums") ||
+			strings.HasSuffix(name, ".sha256") ||
 			strings.HasSuffix(name, ".sums") {
 			continue
 		}
+
 		if !matchesPlatform(name, platform) {
 			continue
 		}
+
 		if !matchesArch(name, platform, arch) {
 			continue
 		}
+
 		return i
 	}
+
 	return -1
 }
 
@@ -66,20 +75,25 @@ func GUIAssetMatcher(req updater.CheckRequest, assets []github.ReleaseAsset) int
 // architecture: dmm-cli-<platform>-<arch>[.exe].
 func CLIAssetMatcher(req updater.CheckRequest, assets []github.ReleaseAsset) int {
 	platform := strings.ToLower(strings.TrimSpace(req.Platform))
+
 	arch := strings.ToLower(strings.TrimSpace(req.Arch))
 	if platform == "" || arch == "" {
 		return -1
 	}
+
 	want := "dmm-cli-" + platform + "-" + arch
+
 	for i, asset := range assets {
 		name := strings.ToLower(asset.Name)
 		if strings.HasSuffix(name, ".sig") || strings.HasSuffix(name, ".asc") {
 			continue
 		}
+
 		if name == want || name == want+".exe" {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -98,23 +112,30 @@ func matchesArch(name, platform, arch string) bool {
 	if arch == "" {
 		return true
 	}
+
 	if strings.Contains(name, arch) {
 		return true
 	}
+
 	if platform == "darwin" && strings.Contains(name, "universal") {
 		return true
 	}
+
 	switch arch {
 	case "amd64":
 		return strings.Contains(name, "x86_64") || strings.Contains(name, "x64")
 	case "arm64":
 		return strings.Contains(name, "aarch64")
 	case "386":
-		if strings.Contains(name, "x86_64") || strings.Contains(name, "x64") || strings.Contains(name, "amd64") {
+		if strings.Contains(name, "x86_64") || strings.Contains(name, "x64") ||
+			strings.Contains(name, "amd64") {
 			return false
 		}
-		return strings.Contains(name, "i386") || strings.Contains(name, "ia32") || strings.Contains(name, "x86")
+
+		return strings.Contains(name, "i386") || strings.Contains(name, "ia32") ||
+			strings.Contains(name, "x86")
 	}
+
 	return false
 }
 
@@ -129,6 +150,7 @@ func NewCLI(currentVersion string) (*CLIUpdater, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return newCLIUpdater(currentVersion, provider)
 }
 
@@ -140,6 +162,7 @@ func newCLIUpdater(currentVersion string, provider updater.Provider) (*CLIUpdate
 	}); err != nil {
 		return nil, err
 	}
+
 	return &CLIUpdater{Updater: u}, nil
 }
 

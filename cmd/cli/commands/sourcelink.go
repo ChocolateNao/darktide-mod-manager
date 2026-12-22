@@ -28,7 +28,11 @@ func newSourceLinkCommand(s *session) *cobra.Command {
 		Args: cobra.NoArgs,
 	}
 
-	cmd.AddCommand(newModSourceCommand(s), newModSourceListCommand(s), newModSourceTargetsCommand(s))
+	cmd.AddCommand(
+		newModSourceCommand(s),
+		newModSourceListCommand(s),
+		newModSourceTargetsCommand(s),
+	)
 
 	return cmd
 }

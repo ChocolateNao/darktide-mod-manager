@@ -57,7 +57,18 @@ func TestHookParityCommands(t *testing.T) {
 	g.run(w, "mod", "hooks", "run", modID, "--content", "x = 1", "--json")
 	g.run(w, "mod", "hooks", "run", modID, "--type", "javascript", "--content", "1 + 1")
 	g.run(w, "mod", "hooks", "run", modID, "--content", "not valid lua ???")
-	g.run(w, "mod", "hooks", "add", modID, "--phase", "pre_enable", "--content", "x = 1", "--disabled")
+	g.run(
+		w,
+		"mod",
+		"hooks",
+		"add",
+		modID,
+		"--phase",
+		"pre_enable",
+		"--content",
+		"x = 1",
+		"--disabled",
+	)
 	g.run(w, "mod", "hooks", "list", modID)
 	g.run(w, "mod", "hooks", "list", modID, "--json")
 	g.want()
@@ -133,8 +144,10 @@ func TestConfigKeysAndPathsAreAvailableToTheCLI(t *testing.T) {
 	w.writeConfig(t)
 
 	var out, errOut strings.Builder
+
 	code := RunContext(context.Background(), Env{Out: &out, Err: &errOut}, w.args("config", "keys"))
 	require.Equal(t, ExitOK, code, "stderr: %s", errOut.String())
+
 	for _, want := range []string{
 		"sharing.p2p.stun_servers",
 		"sharing.p2p.turn_relays",
@@ -149,7 +162,11 @@ func TestConfigKeysAndPathsAreAvailableToTheCLI(t *testing.T) {
 
 	out.Reset()
 	errOut.Reset()
-	code = RunContext(context.Background(), Env{Out: &out, Err: &errOut}, w.args("config", "paths", "--json"))
+	code = RunContext(
+		context.Background(),
+		Env{Out: &out, Err: &errOut},
+		w.args("config", "paths", "--json"),
+	)
 	require.Equal(t, ExitOK, code, "stderr: %s", errOut.String())
 
 	var got api.DefaultPaths
@@ -163,6 +180,7 @@ func TestConfigKeysAndPathsAreAvailableToTheCLI(t *testing.T) {
 
 	out.Reset()
 	errOut.Reset()
+
 	code = RunContext(context.Background(), env, w.args(
 		"config", "set", "sharing.p2p.stun_servers", "stun:a,stun:b",
 	))
@@ -170,6 +188,7 @@ func TestConfigKeysAndPathsAreAvailableToTheCLI(t *testing.T) {
 
 	out.Reset()
 	errOut.Reset()
+
 	code = RunContext(context.Background(), env, w.args(
 		"config", "get", "sharing.p2p.stun_servers",
 	))
@@ -178,6 +197,7 @@ func TestConfigKeysAndPathsAreAvailableToTheCLI(t *testing.T) {
 
 	out.Reset()
 	errOut.Reset()
+
 	code = RunContext(context.Background(), env, w.args("config", "path", "--json"))
 	require.Equal(t, ExitOK, code, "stderr: %s", errOut.String())
 
@@ -207,6 +227,7 @@ func TestLogRedactAndSettingsCommands(t *testing.T) {
 
 	raw, err := os.ReadFile(w.configPath)
 	require.NoError(t, err, "redaction test did not leave a readable config")
+
 	var cfg api.Config
 	require.NoError(t, json.Unmarshal(raw, &cfg))
 	assert.Empty(t, cfg.Logging.Redact)

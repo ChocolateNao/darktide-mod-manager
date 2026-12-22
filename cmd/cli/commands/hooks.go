@@ -43,9 +43,9 @@ type hookScriptFlags struct {
 	hookType  string
 	content   string
 	file      string
-	timeout   int
 	workingTo string
 	envVars   []string
+	timeout   int
 	disabled  bool
 }
 
@@ -64,7 +64,12 @@ func (f *hookScriptFlags) bind(flags *pflag.FlagSet) {
 		0,
 		"seconds this script may run for (0 uses the configured default)",
 	)
-	flags.StringVar(&f.workingTo, "workdir", "", "directory to run in, inside the mod or game folder")
+	flags.StringVar(
+		&f.workingTo,
+		"workdir",
+		"",
+		"directory to run in, inside the mod or game folder",
+	)
 	flags.StringArrayVar(&f.envVars, "env", nil, "environment variable as NAME=VALUE (repeatable)")
 }
 
@@ -144,6 +149,7 @@ func newHooksListCommand(s *session) *cobra.Command {
 			for _, phase := range domain.HookPhases() {
 				for position, script := range hooks.For(phase) {
 					effective := client.HookTimeout(ctx, script, mod)
+
 					state := "active"
 					if script.Disabled {
 						state = "paused"
@@ -396,7 +402,11 @@ func newHooksRunCommand(s *session) *cobra.Command {
 				return err
 			}
 
-			if err := client.RunHookScripts(cmd.Context(), []api.HookScript{built}, mod); err != nil {
+			if err := client.RunHookScripts(
+				cmd.Context(),
+				[]api.HookScript{built},
+				mod,
+			); err != nil {
 				return err
 			}
 
@@ -432,13 +442,19 @@ func newHooksTypesCommand(s *session) *cobra.Command {
 			types := api.HookTypes()
 			views := make([]hookTypeView, 0, len(types))
 			table := NewTable("TYPE", "RUNNABLE")
+
 			for _, name := range types {
 				supported := client.SupportsHookType(cmd.Context(), name)
 				views = append(views, hookTypeView{Type: name, Supported: supported})
 				table.Add(name, yesNo(supported))
 			}
 
-			return s.writeJSONOrTable(s.env.Out, views, table, "No hook script languages are registered.")
+			return s.writeJSONOrTable(
+				s.env.Out,
+				views,
+				table,
+				"No hook script languages are registered.",
+			)
 		},
 	}
 }

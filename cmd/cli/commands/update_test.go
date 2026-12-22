@@ -14,14 +14,14 @@ import (
 )
 
 type fakeSelfUpdater struct {
-	current      string
-	release      *updater.Release
 	checkErr     error
 	downloadErr  error
 	restartErr   error
+	lastCheckCtx context.Context
+	release      *updater.Release
+	current      string
 	downloads    int
 	restarts     int
-	lastCheckCtx context.Context
 }
 
 func (f *fakeSelfUpdater) CurrentVersion() string { return f.current }
@@ -46,6 +46,7 @@ func runUpdate(t *testing.T, fake *fakeSelfUpdater, args ...string) (int, string
 
 	previous := newSelfUpdater
 	newSelfUpdater = func(string) (selfUpdater, error) { return fake, nil }
+
 	t.Cleanup(func() { newSelfUpdater = previous })
 
 	var out, errOut strings.Builder
@@ -166,8 +167,8 @@ func TestUpdateStopsWhenDownloadFails(t *testing.T) {
 
 func TestRequireReleaseChecksum(t *testing.T) {
 	tests := []struct {
-		name    string
 		release *updater.Release
+		name    string
 		wantErr bool
 	}{
 		{name: "nil release", release: nil, wantErr: true},
@@ -201,6 +202,7 @@ func TestRequireReleaseChecksum(t *testing.T) {
 				require.Error(t, err)
 				return
 			}
+
 			require.NoError(t, err)
 		})
 	}

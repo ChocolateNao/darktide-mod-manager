@@ -553,6 +553,7 @@ func newLogSettingsCommand(s *session) *cobra.Command {
 			}
 
 			cfg := service.Applied()
+
 			view := logSettingsView{
 				Level:        service.Level().String(),
 				Directory:    service.Directory(),
@@ -607,6 +608,7 @@ func newLogRedactCommand(s *session) *cobra.Command {
 			}
 
 			fields := normalizeRedactFields(service.Applied().Redact)
+
 			if len(args) == 0 && !clear {
 				if s.opts.asJSON {
 					return writeJSON(s.env.Out, map[string]any{"fields": fields})
@@ -627,18 +629,21 @@ func newLogRedactCommand(s *session) *cobra.Command {
 			}
 
 			cleaned := normalizeRedactFields(args)
+
 			client, err := s.client(cmd.Context())
 			if err != nil {
 				return err
 			}
 
 			ctx := cmd.Context()
+
 			cfg, err := client.GetConfig(ctx)
 			if err != nil {
 				return err
 			}
 
 			updated := cfg.Clone()
+
 			updated.Logging.Redact = cleaned
 			if err := client.UpdateConfig(ctx, updated); err != nil {
 				return err
@@ -655,7 +660,11 @@ func newLogRedactCommand(s *session) *cobra.Command {
 				return err
 			}
 
-			_, err = fmt.Fprintf(s.env.Out, "redact fields set to %s\n", strings.Join(cleaned, ", "))
+			_, err = fmt.Fprintf(
+				s.env.Out,
+				"redact fields set to %s\n",
+				strings.Join(cleaned, ", "),
+			)
 
 			return err
 		},
