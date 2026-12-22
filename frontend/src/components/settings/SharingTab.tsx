@@ -27,8 +27,8 @@ type SharingValues = z.infer<typeof sharingSchema>;
 const lines = (value: string[]) => value.join("\n");
 
 /**
- * This tab saves the whole config because `sharing.p2p.*` has no settable key
- * on the backend: the per-key writer validates a fixed key list.
+ * This tab saves the whole config so all sharing fields are written in one
+ * request instead of one file rewrite per field.
  */
 export function SharingTab() {
   const config = useConfigStore((state) => state.config);

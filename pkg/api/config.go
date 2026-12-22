@@ -393,6 +393,85 @@ var configFields = []configField{
 			return nil
 		},
 	},
+
+	{
+		key:  "sharing.p2p.stun_servers",
+		help: "comma-separated STUN servers consulted before the built-in default",
+		get:  func(c *Config) string { return strings.Join(c.Sharing.P2P.STUNServers, ",") },
+		set: stringListSetter(func(c *Config) *[]string {
+			return &c.Sharing.P2P.STUNServers
+		}),
+	},
+	{
+		key:  "sharing.p2p.turn_relays",
+		help: "comma-separated TURN relay URLs used when no direct path exists",
+		get:  func(c *Config) string { return strings.Join(c.Sharing.P2P.TURNRelays, ",") },
+		set: stringListSetter(func(c *Config) *[]string {
+			return &c.Sharing.P2P.TURNRelays
+		}),
+	},
+	{
+		key:  "sharing.p2p.expiry_days",
+		help: "default expiry in days for new shares; 0 means no expiry",
+		get:  func(c *Config) string { return strconv.Itoa(c.Sharing.P2P.ExpiryDays) },
+		set:  intSetter(func(c *Config) *int { return &c.Sharing.P2P.ExpiryDays }, 0, 36500),
+	},
+	{
+		key:  "sharing.p2p.chunk_size_kb",
+		help: "data channel chunk size in kilobytes; 0 uses the protocol default",
+		get:  func(c *Config) string { return strconv.Itoa(c.Sharing.P2P.ChunkSizeKB) },
+		set:  intSetter(func(c *Config) *int { return &c.Sharing.P2P.ChunkSizeKB }, 0, 65536),
+	},
+	{
+		key:  "sharing.p2p.gather_timeout_seconds",
+		help: "seconds to gather connection candidates; 0 uses the protocol default",
+		get: func(c *Config) string {
+			return strconv.Itoa(c.Sharing.P2P.GatherTimeoutSeconds)
+		},
+		set: intSetter(func(c *Config) *int {
+			return &c.Sharing.P2P.GatherTimeoutSeconds
+		}, 0, 3600),
+	},
+	{
+		key:  "sharing.p2p.disable_multicast_dns",
+		help: "skip mDNS host candidates that can stall gathering",
+		get: func(c *Config) string {
+			return strconv.FormatBool(c.Sharing.P2P.DisableMulticastDNS)
+		},
+		set: boolSetter(func(c *Config) *bool {
+			return &c.Sharing.P2P.DisableMulticastDNS
+		}),
+	},
+	{
+		key:  "sharing.p2p.disable_default_stun",
+		help: "turn off the built-in public STUN fallback",
+		get: func(c *Config) string {
+			return strconv.FormatBool(c.Sharing.P2P.DisableDefaultSTUN)
+		},
+		set: boolSetter(func(c *Config) *bool {
+			return &c.Sharing.P2P.DisableDefaultSTUN
+		}),
+	},
+}
+
+// stringListSetter parses comma or newline separated values into a list.
+func stringListSetter(target func(*Config) *[]string) func(*Config, string) error {
+	return func(cfg *Config, value string) error {
+		parts := strings.FieldsFunc(value, func(r rune) bool {
+			return r == ',' || r == '\n' || r == '\r'
+		})
+
+		out := make([]string, 0, len(parts))
+		for _, part := range parts {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				out = append(out, trimmed)
+			}
+		}
+
+		*target(cfg) = out
+
+		return nil
+	}
 }
 
 // ConfigKeys returns every key GetConfigValue and SetConfigValue understand, with

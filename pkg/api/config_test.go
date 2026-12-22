@@ -36,6 +36,13 @@ var stringConfigFields = map[string]string{
 	"auto_update.notify_on_update":       "",
 	"ui.compact_mode":                    "",
 	"advanced.enable_experimental":       "",
+	"sharing.p2p.stun_servers":           "stun:host1,stun:host2",
+	"sharing.p2p.turn_relays":            "turn:relay1",
+	"sharing.p2p.expiry_days":            "",
+	"sharing.p2p.chunk_size_kb":          "",
+	"sharing.p2p.gather_timeout_seconds": "",
+	"sharing.p2p.disable_multicast_dns":  "",
+	"sharing.p2p.disable_default_stun":   "",
 }
 
 // boolConfigFields maps each boolean setting to the value it should read back as.
@@ -49,19 +56,24 @@ var boolConfigFields = map[string]bool{
 	"advanced.enable_experimental":       true,
 	"logging.compress":                   true,
 	"security.allow_action_commands":     false,
+	"sharing.p2p.disable_multicast_dns":  true,
+	"sharing.p2p.disable_default_stun":   false,
 }
 
 // intConfigFields maps each numeric setting to the value it should read back as.
 var intConfigFields = map[string]string{
-	"storage.backup_retention_days":    "7",
-	"cache.max_size_gb":                "25",
-	"cache.max_age_days":               "90",
-	"hooks.default_timeout":            "45s",
-	"hooks.max_timeout":                "5m0s",
-	"auto_update.check_interval_hours": "12",
-	"logging.max_size_mb":              "25",
-	"logging.max_backups":              "3",
-	"logging.max_age_days":             "90",
+	"storage.backup_retention_days":      "7",
+	"cache.max_size_gb":                  "25",
+	"cache.max_age_days":                 "90",
+	"hooks.default_timeout":              "45s",
+	"hooks.max_timeout":                  "5m0s",
+	"auto_update.check_interval_hours":   "12",
+	"logging.max_size_mb":                "25",
+	"logging.max_backups":                "3",
+	"logging.max_age_days":               "90",
+	"sharing.p2p.expiry_days":            "14",
+	"sharing.p2p.chunk_size_kb":          "64",
+	"sharing.p2p.gather_timeout_seconds": "15",
 }
 
 // configPtr returns a pointer to a copy of cfg so a test can hand a store its
@@ -196,6 +208,15 @@ func TestEveryConfigFieldIsCoveredByATestTable(t *testing.T) {
 
 		seen[field.key] = true
 	}
+}
+
+func TestSharingListsSplitOnCommasAndNewlinesAndTrimItems(t *testing.T) {
+	cfg := configPtr(domain.DefaultConfig())
+
+	require.NoError(t, SetConfigValue(cfg, "sharing.p2p.stun_servers", " stun:a,\n stun:b , "))
+	got, err := ConfigValue(cfg, "sharing.p2p.stun_servers")
+	require.NoError(t, err)
+	assert.Equal(t, "stun:a,stun:b", got)
 }
 
 func TestConfigValueReadsEverySetting(t *testing.T) {
