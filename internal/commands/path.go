@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +10,7 @@ import (
 	"github.com/ChocolateNao/darktide-mod-manager/internal/platform"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/domain"
 	appErrors "github.com/ChocolateNao/darktide-mod-manager/pkg/errors"
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // DefaultPathRequest is the start argument that makes a chooser report a reset
@@ -50,16 +51,20 @@ func (p *PathCommands) ChooseDirectory(start string) (string, bool, error) {
 		return "", true, nil
 	}
 
-	ctx, cancel, err := p.windowContext()
-	if err != nil {
-		return "", false, err
+	if p.Stopped() {
+		return "", false, errShutDown()
 	}
-	defer cancel()
+	app := application.Get()
+	if app == nil {
+		return "", false, p.fail(errors.New("window runtime unavailable"), "choose a folder")
+	}
 
-	chosen, err := wailsruntime.OpenDirectoryDialog(ctx, wailsruntime.OpenDialogOptions{
-		Title:            "Choose a folder",
-		DefaultDirectory: usableDir(start),
-	})
+	chosen, err := app.Dialog.OpenFileWithOptions(&application.OpenFileDialogOptions{
+		Title:                "Choose a folder",
+		Directory:            usableDir(start),
+		CanChooseDirectories: true,
+		CanChooseFiles:       false,
+	}).PromptForSingleSelection()
 	if err != nil {
 		return "", false, p.fail(err, "choose a folder")
 	}
@@ -78,13 +83,15 @@ func (p *PathCommands) ChooseFile(start string, patterns []string) (string, erro
 		return "", errUninitialised()
 	}
 
-	ctx, cancel, err := p.windowContext()
-	if err != nil {
-		return "", err
+	if p.Stopped() {
+		return "", errShutDown()
 	}
-	defer cancel()
+	app := application.Get()
+	if app == nil {
+		return "", p.fail(errors.New("window runtime unavailable"), "choose a file")
+	}
 
-	filters := make([]wailsruntime.FileFilter, 0, len(patterns))
+	filters := make([]application.FileFilter, 0, len(patterns))
 
 	for _, pattern := range patterns {
 		pattern = strings.TrimSpace(pattern)
@@ -92,14 +99,16 @@ func (p *PathCommands) ChooseFile(start string, patterns []string) (string, erro
 			continue
 		}
 
-		filters = append(filters, wailsruntime.FileFilter{DisplayName: pattern, Pattern: pattern})
+		filters = append(filters, application.FileFilter{DisplayName: pattern, Pattern: pattern})
 	}
 
-	chosen, err := wailsruntime.OpenFileDialog(ctx, wailsruntime.OpenDialogOptions{
-		Title:            "Choose a file",
-		DefaultDirectory: usableDir(start),
-		Filters:          filters,
-	})
+	chosen, err := app.Dialog.OpenFileWithOptions(&application.OpenFileDialogOptions{
+		Title:                "Choose a file",
+		Directory:            usableDir(start),
+		CanChooseFiles:       true,
+		CanChooseDirectories: false,
+		Filters:              filters,
+	}).PromptForSingleSelection()
 	if err != nil {
 		return "", p.fail(err, "choose a file")
 	}
@@ -140,10 +149,7 @@ func (p *PathCommands) RevealDirectory(path string) error {
 	return nil
 }
 
-// windowContext returns the context the Wails runtime functions need: the shared
-// scope, because the runtime looks up the frontend in the context's values and
-// only the window's context carries it. A chooser that inherited the 30-minute
-// command timeout could be cancelled out from under the user.
+// windowContext returns the shared command scope for platform file-manager calls.
 func (p *PathCommands) windowContext() (ctx context.Context, cancel func(), err error) {
 	if p.Stopped() {
 		return nil, nil, errShutDown()

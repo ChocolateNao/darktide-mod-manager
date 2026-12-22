@@ -14,7 +14,7 @@ usage() {
 release artifact builder
   release.sh cli-all <tag>          every CLI binary + changelog + checksums
   release.sh cli <tag> <os> <arch>  one cross-compiled CLI binary
-  release.sh dmg <tag>              macOS universal app packed into a DMG
+  release.sh dmg <tag>              macOS universal app packed into a DMG and updater zip
   release.sh windows <tag>          Windows GUI exe + NSIS installer
   release.sh checksums              SHA256SUMS for dist/
 EOF
@@ -35,24 +35,26 @@ build_cli() {
 }
 
 build_dmg() {
-	local tag="$1" app="$ROOT/build/bin/darktide-mod-manager.app"
+	local tag="$1" app="$ROOT/bin/darktide-mod-manager.app"
 	info "macOS universal app"
-	wails build -clean -platform darwin/universal -ldflags "$(ldflags "$tag")"
-	[ -d "$app" ] || die "wails did not produce $app"
+	(cd "$ROOT" && wails3 task darwin:package:universal VERSION="$tag" APP_VERSION="${tag#v}")
+	[ -d "$app" ] || die "wails3 did not produce $app"
 	info "dmg darktide-mod-manager-$tag-macos-universal.dmg"
 	hdiutil create -volname "Darktide Mod Manager" -srcfolder "$app" \
 		-ov -format UDZO "$DIST/darktide-mod-manager-$tag-macos-universal.dmg"
+	info "zip darktide-mod-manager-$tag-darwin-universal.zip"
+	(cd "$ROOT/bin" && zip -qry "$DIST/darktide-mod-manager-$tag-darwin-universal.zip" "darktide-mod-manager.app")
 }
 
 build_windows() {
-	local tag="$1" exe="$ROOT/build/bin/darktide-mod-manager.exe" installer
+	local tag="$1" exe="$ROOT/bin/darktide-mod-manager.exe" installer="$ROOT/bin/darktide-mod-manager-amd64-installer.exe"
 	info "Windows GUI + NSIS installer"
-	wails build -clean -platform windows/amd64 -nsis -ldflags "$(ldflags "$tag")"
-	[ -f "$exe" ] || die "wails did not produce $exe"
+	(cd "$ROOT" && wails3 task windows:package VERSION="$tag" APP_VERSION="${tag#v}" ARCH=amd64)
+	[ -f "$exe" ] || die "wails3 did not produce $exe"
 	cp "$exe" "$DIST/darktide-mod-manager-$tag-windows-amd64.exe"
 
-	installer=$(find "$ROOT/build" -name '*installer*.exe' -print -quit)
-	[ -n "$installer" ] || die "NSIS installer missing under $ROOT/build"
+	[ -f "$installer" ] || installer=$(find "$ROOT/build" -name '*installer*.exe' -print -quit)
+	[ -f "$installer" ] || die "NSIS installer missing under $ROOT/build"
 	cp "$installer" "$DIST/darktide-mod-manager-$tag-windows-amd64-installer.exe"
 }
 

@@ -118,7 +118,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@v4
 
       - run: choco install nsis --yes --no-progress
 
@@ -147,7 +147,7 @@ jobs:
           # full history so the changelog can diff against the previous tag
           fetch-depth: 0
 
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@v4
 
       - uses: actions/download-artifact@v4
         with:

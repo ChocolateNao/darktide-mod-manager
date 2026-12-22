@@ -12,7 +12,7 @@ import eslintConfigPrettier from "eslint-config-prettier";
 import eslintPluginTailwindcss from "eslint-plugin-tailwindcss";
 
 export default [
-  { ignores: ["dist", "wailsjs", "**/*.config.js", "coverage"] },
+  { ignores: ["dist", "bindings", "**/*.config.js", "coverage"] },
   {
     languageOptions: {
       parserOptions: {
@@ -103,7 +103,7 @@ export default [
         {
           groups: [
             // Core packages come first.
-            ["^react", "^@?\\w", "^eslint", "^wailsjs"],
+            ["^react", "^@?\\w", "^eslint", "^@bindings"],
             // Internal packages (ALIASES ARE HERE).
             [
               "^(components|ui|context|api|pages|assets|resources|shared|models|styles|stores|layouts|utils|bridge|hooks|lib|types|views)(/.*|$)",

@@ -61,6 +61,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div
       data-compact={compact}
+      data-file-drop-target=""
       className="flex size-full overflow-hidden bg-background"
     >
       {children}

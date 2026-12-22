@@ -26,13 +26,14 @@
       "@/*": [
         "./src/*"
       ],
-      "wailsjs/*": [
-        "./wailsjs/*"
+      "@bindings/*": [
+        "./bindings/*"
       ]
     }
   },
   "include": [
-    "src"
+    "src",
+    "bindings"
   ],
   "references": [
     {

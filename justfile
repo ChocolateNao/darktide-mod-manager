@@ -2,11 +2,15 @@ set shell := ["bash", "-uc"]
 
 # Start the Wails GUI dev server
 dev:
-	wails dev
+	wails3 task dev
 
-# Build the Wails GUI application (output: build/bin/)
+# Build the Wails GUI application for this platform (output: bin/)
 build-gui:
-	wails build
+	wails3 task build
+
+# Regenerate Wails TypeScript bindings
+bindings:
+	wails3 generate bindings -clean=true -ts
 
 # Build the CLI binary (output: bin/dmm-cli)
 build-cli:
@@ -82,7 +86,7 @@ check-backend:
 
 # Install the Wails CLI pinned to the go.mod version
 install-wails:
-	go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+	go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
 # Write this version's release notes into dist/ (this is what CI uses as the release body)
 changelog tag:
@@ -100,7 +104,7 @@ cli-bin tag os arch:
 release tag:
 	bash scripts/release.sh cli-all {{tag}}
 
-# Build the macOS universal app and pack it into a DMG (macOS only)
+# Build the macOS universal app and pack it into a DMG and updater zip (macOS only)
 dmg tag:
 	bash scripts/release.sh dmg {{tag}}
 

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Darktide Mod Manager
+Comment=Mod manager for Warhammer 40,000: Darktide
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/darktide-mod-manager %u
+Terminal=false
+Type=Application
+Icon=darktide-mod-manager
+Categories=Utility;
+StartupWMClass=darktide-mod-manager
+
+ 

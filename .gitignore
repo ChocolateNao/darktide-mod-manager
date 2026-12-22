@@ -7,8 +7,20 @@ frontend/package.json.md5
 frontend/*.tsbuildinfo
 **/coverage
 build/windows/installer/tmp
+.playwright-cli/
+bin/
+.task
+.wake
+.wails
+*.syso
+build/windows/info.generated.json
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+build/linux/darktide-mod-manager.desktop
 
 **/*.md
 !README.md
+!AGENTS.md
 !CHANGELOG.md
 Test*
+!cmd/cli/commands/testdata/
+!cmd/cli/commands/testdata/**

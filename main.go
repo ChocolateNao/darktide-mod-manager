@@ -6,17 +6,25 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/ChocolateNao/darktide-mod-manager/internal/appupdate"
 	"github.com/ChocolateNao/darktide-mod-manager/internal/commands"
 	"github.com/ChocolateNao/darktide-mod-manager/internal/di"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/api"
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/rs/zerolog"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// webviewEventName is the single Wails event channel the manager publishes on.
+const webviewEventName = "mod-manager:event"
+
+// filesDroppedEventName carries native window file drops to the drop overlay.
+const filesDroppedEventName = "wails:files-dropped"
 
 func main() {
 	// The logger writes to standard error; it does not write to a file or the
@@ -25,8 +33,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, format+"\n", args...)
 	})
 
-	// The container is built before wails.Run, before the window exists, because
-	// the command sets must bind to something; a config that cannot load is fatal.
 	container, err := di.NewContainer(context.Background(), di.Options{Logger: logger})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "darktide-mod-manager cannot start: %v\n", err)
@@ -38,95 +44,115 @@ func main() {
 		}
 	}()
 
-	// The command sets log through the manager's own logger, because every failed
-	// command is what a user pastes into a support request and stderr is not read.
-	commandLogger := api.NewZerologLogger(container.Logging.Logger())
+	log := container.Logging.Logger()
+	commandLogger := api.NewZerologLogger(log)
 
-	app := commands.New(commands.Deps{
+	cmdApp := commands.New(commands.Deps{
 		Client:  container.Client,
 		Logger:  commandLogger,
 		Logging: container.Logging,
 	})
+	lc := &lifecycle{app: cmdApp, logger: log}
 
-	err = wails.Run(&options.App{
-		Title:     "Darktide Mod Manager",
-		Width:     1280,
-		Height:    800,
-		MinWidth:  940,
-		MinHeight: 600,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ns := notifications.New()
+
+	app := application.New(application.Options{
+		Name:        "Darktide Mod Manager",
+		Description: "Mod manager for Warhammer 40,000: Darktide",
+		Services: []application.Service{
+			application.NewService(cmdApp.Mods),
+			application.NewService(cmdApp.Sources),
+			application.NewService(cmdApp.Game),
+			application.NewService(cmdApp.Cache),
+			application.NewService(cmdApp.Config),
+			application.NewService(cmdApp.Logs),
+			application.NewService(cmdApp.P2PShares),
+			application.NewService(cmdApp.Actions),
+			application.NewService(cmdApp.SourceLinks),
+			application.NewService(cmdApp.Paths),
+			application.NewService(ns),
+			application.NewService(lc),
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		DragAndDrop: &options.DragAndDrop{
-			EnableFileDrop: true,
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
 		},
-		OnStartup: func(ctx context.Context) {
-			startNotifications(ctx)
-			forwardEvents(ctx, container.Client)
-			app.Startup(ctx)
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
-		// Wails hands OnShutdown a context the shutdown path has already
-		// cancelled, so it is dropped; cancelling the command scope needs none.
-		OnShutdown: func(ctx context.Context) {
-			// CleanupNotifications closes the D-Bus connection the notification
-			// channel opened on, which process exit would not do tidily on Linux.
-			wailsruntime.CleanupNotifications(ctx)
-			app.Shutdown()
-		},
-		Bind: []any{
-			app.Mods,
-			app.Sources,
-			app.Game,
-			app.Cache,
-			app.Config,
-			app.Logs,
-			app.P2PShares,
-			app.Actions,
-			app.SourceLinks,
-			app.Paths,
-			&lifecycle{app: app},
+		OnShutdown: func() {
+			cancel()
+			cmdApp.Shutdown()
 		},
 	})
+
+	cmdApp.Startup(ctx)
+	forwardEvents(app, container.Client)
+
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "Darktide Mod Manager",
+		Width:            1280,
+		Height:           800,
+		MinWidth:         940,
+		MinHeight:        600,
+		BackgroundColour: application.NewRGB(27, 38, 54),
+		EnableFileDrop:   true,
+		URL:              "/",
+	})
+
+	win.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		payload := map[string]any{
+			"paths": event.Context().DroppedFiles(),
+			"x":     0,
+			"y":     0,
+		}
+		if details := event.Context().DropTargetDetails(); details != nil {
+			payload["x"] = details.X
+			payload["y"] = details.Y
+		}
+		app.Event.Emit(filesDroppedEventName, payload)
+	})
+
+	configuredUpdater, err := initAppUpdater(app)
 	if err != nil {
+		log.Warn().Err(err).Str("op", "app_updater_init").Msg("app updates unavailable")
+	} else {
+		lc.updater = configuredUpdater
+		// Unstamped dev builds are not releases; only manual checks run.
+		if appupdate.NormalizeVersion(api.Version) != "dev" {
+			startAutoUpdate(ctx, configuredUpdater, func(err error) {
+				log.Error().Err(err).Str("op", "app_update_check").Msg("app update check failed")
+			})
+		}
+	}
+
+	if err := app.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "darktide-mod-manager stopped: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 // forwardEvents republishes every manager event into the webview under one name,
-// so the frontend has a single listener and a single unsubscribe. The handler
-// only marshals: the bus delivers on the publishing goroutine, so a slow
-// subscriber there would stall the install reporting progress. The subscription
-// is left alone — the client owns the bus and its Close tears everything down.
-func forwardEvents(ctx context.Context, client *api.Client) {
-	if client == nil {
+// so the frontend has a single listener and a single unsubscribe.
+func forwardEvents(app *application.App, client *api.Client) {
+	if app == nil || client == nil {
 		return
 	}
 
 	client.Events().Subscribe(func(e api.Event) {
-		wailsruntime.EventsEmit(ctx, webviewEventName, e)
+		app.Event.Emit(webviewEventName, e)
 	})
 }
 
-// webviewEventName is the single Wails event channel the manager publishes on.
-const webviewEventName = "mod-manager:event"
-
-// startNotifications opens the native notification channel: InitializeNotifications establishes the
-// connection the
-// JavaScript side borrows.
-func startNotifications(ctx context.Context) {
-	if err := wailsruntime.InitializeNotifications(ctx); err != nil {
-		fmt.Fprintf(os.Stderr, "native notifications unavailable: %v\n", err)
-	}
-}
-
 // lifecycle is the part of the application the frontend needs that is not a
-// command: the event and hook vocabulary it must know before it can draw, and the
-// cancel button that stops a download. It is bound separately from App because
-// App.Startup takes a context.Context, which the binding generator rejects.
+// command: the event and hook vocabulary it must know before it can draw, the
+// cancel button that stops a download, and app update controls.
 type lifecycle struct {
-	app *commands.App
+	app     *commands.App
+	updater *updater.Updater
+	logger  *zerolog.Logger
 }
 
 func (l *lifecycle) Version() string { return l.app.Version() }
@@ -160,8 +186,7 @@ func (l *lifecycle) ValidateHookScript(script api.HookScript, mod *api.Mod) erro
 
 // RunHookScript executes one script under the same containment rules a real hook
 // run uses. It is bound so a mod author can ask "does this work?" from the editor
-// instead of installing the mod. Output is not returned: a hook's writes go to the
-// manager's log, which the console panel already reads from the hook events.
+// instead of installing the mod.
 func (l *lifecycle) RunHookScript(script api.HookScript, mod *api.Mod) error {
 	return l.app.RunHookScript(script, mod)
 }
@@ -171,3 +196,20 @@ func (l *lifecycle) CancelAll() { l.app.CancelAll() }
 
 // Stopped reports whether the application is shutting down.
 func (l *lifecycle) Stopped() bool { return l.app.Stopped() }
+
+// CheckForUpdates opens the updater flow, which checks GitHub Releases and,
+// when a newer version exists, downloads, verifies and offers to restart.
+func (l *lifecycle) CheckForUpdates() {
+	if l.updater == nil {
+		return
+	}
+	go func() {
+		if err := l.updater.CheckAndInstall(context.Background()); err != nil {
+			if l.logger != nil {
+				l.logger.Error().Err(err).Str("op", "app_update_manual").Msg("app update failed")
+				return
+			}
+			fmt.Fprintf(os.Stderr, "app update failed: %v\n", err)
+		}
+	}()
+}

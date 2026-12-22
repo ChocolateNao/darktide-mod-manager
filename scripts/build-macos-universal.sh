@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
-# Build universal macOS binary (Intel + Apple Silicon)
+# Build universal macOS app (Intel + Apple Silicon)
 
-echo "Building universal macOS binary..."
-wails build -platform darwin/universal -clean
-echo "Build complete! Check build/bin/"
+echo "Building universal macOS app..."
+wails3 task darwin:package:universal
+echo "Build complete! Check bin/"

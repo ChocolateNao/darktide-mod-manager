@@ -12,9 +12,9 @@ export default defineConfig({
     alias: {
       "@": `${root}src`,
       // Generated bindings sit outside node_modules and are refreshed by
-      // `wails generate module`; Vite does not read tsconfig paths on its own,
-      // so the same alias is repeated here for the test runner.
-      wailsjs: `${root}wailsjs`,
+      // `wails3 generate bindings`; Vite does not read tsconfig paths on its
+      // own, so the same alias is repeated here for the test runner.
+      "@bindings": `${root}bindings`,
     },
   },
   test: {
