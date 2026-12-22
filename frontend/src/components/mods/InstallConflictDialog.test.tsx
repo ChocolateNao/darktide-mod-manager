@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as BridgeClient from "@/bridge/client";
 import { InstallConflictDialog } from "@/components/mods/InstallConflictDialog";
+import type * as Mutations from "@/hooks/mutations";
 import { t } from "@/lib/i18n";
 import { useInstallPromptStore } from "@/stores/installPrompt.store";
 
@@ -13,7 +14,7 @@ const importLink = vi.hoisted(() => vi.fn());
 const updatePending = vi.hoisted(() => ({ value: false }));
 
 vi.mock("@/hooks/mutations", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/hooks/mutations")>()),
+  ...(await importOriginal<typeof Mutations>()),
   updateNeedsModPage: (error: unknown) =>
     String(error).includes("DOWNLOAD_FAILED"),
   useImportLink: () => ({ isPending: false, mutate: importLink }),

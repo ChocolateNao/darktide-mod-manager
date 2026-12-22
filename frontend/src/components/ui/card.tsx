@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import { cn } from "cn";
 
 interface CardProps extends React.ComponentProps<"div"> {}

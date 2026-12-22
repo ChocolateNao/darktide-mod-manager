@@ -1,11 +1,7 @@
 import { useCallback } from "react";
 import { FolderOpen } from "lucide-react";
 
-import {
-  pickDirectory,
-  pickFile,
-  revealPath,
-} from "@/bridge/dialogs";
+import { pickDirectory, pickFile, revealPath } from "@/bridge/dialogs";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

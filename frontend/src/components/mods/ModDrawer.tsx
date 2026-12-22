@@ -342,11 +342,7 @@ function SourceTab({ mod }: SourceTabProps) {
               <ExternalLink className="size-4" />
               {t("mods.source.open")}
             </Button>
-            <CopyButton
-              text={row.url ?? ""}
-              variant="ghost"
-              size="icon"
-            />
+            <CopyButton text={row.url ?? ""} variant="ghost" size="icon" />
           </div>
         ))
       )}

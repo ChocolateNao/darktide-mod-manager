@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { configWireSchema } from "@/lib/schemas/config";
+import type { configWireSchema } from "@/lib/schemas/config";
 import { hookPhases } from "@/lib/schemas/mod";
 import type {
   AppConfig,
