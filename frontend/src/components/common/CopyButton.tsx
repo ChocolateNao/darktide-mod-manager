@@ -85,8 +85,7 @@ export function LongValue({ text, className }: LongValueProps) {
   return (
     <code
       className={cn(
-        "max-h-24 min-w-0 flex-1 overflow-auto rounded-md border bg-muted/40 px-2 py-1.5",
-        "font-mono text-xs leading-relaxed break-all whitespace-pre-wrap",
+        "block max-h-24 overflow-auto font-mono text-xs leading-relaxed break-all whitespace-pre-wrap",
         className
       )}
       data-selectable

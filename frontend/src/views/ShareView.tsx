@@ -12,7 +12,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useShareSessionsQuery } from "@/hooks/queries";
 import { t } from "@/lib/i18n";
 import {
-  selectActiveSession,
+  selectRecipientSession,
+  selectSenderSession,
   selectSessions,
   selectShareFocus,
   useSharingStore,
@@ -30,12 +31,10 @@ export default function ShareView() {
   const focus = useSharingStore(selectShareFocus);
   const setFocus = useSharingStore((state) => state.setFocus);
   const draftOfferLink = useSharingStore((state) => state.draftOfferLink);
-  const active = useSharingStore(selectActiveSession);
+  const senderSession = useSharingStore(selectSenderSession);
+  const recipientSession = useSharingStore(selectRecipientSession);
 
   const [creating, setCreating] = useState(false);
-
-  const senderSession = active?.role === "sender" ? active : null;
-  const recipientSession = active?.role === "recipient" ? active : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -101,7 +100,10 @@ export default function ShareView() {
             {sessions.length > 0 ? (
               <div className="flex flex-col gap-2 pr-3">
                 {sessions.map((session) => (
-                  <SessionRow key={session.offerId} session={session} />
+                  <SessionRow
+                    key={`${session.role}:${session.offerId}`}
+                    session={session}
+                  />
                 ))}
               </div>
             ) : (

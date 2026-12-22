@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useActionsStore } from "@/stores/actions.store";
 import { useConfigStore } from "@/stores/config.store";
 import { useGamesStore } from "@/stores/games.store";
-import { useSharingStore } from "@/stores/sharing.store";
+import {
+  selectRecipientSession,
+  selectSenderSession,
+  useSharingStore,
+} from "@/stores/sharing.store";
 import { useUiStore } from "@/stores/ui.store";
 import type {
   AppConfig,
@@ -168,6 +172,25 @@ describe("sharing store", () => {
     const sessions = useSharingStore.getState().sessions;
     expect(sessions).toHaveLength(1);
     expect(sessions[0].state).toBe("transferring");
+  });
+
+  it("keeps both ends of a local share as separate rows", () => {
+    const sender = session("one", "2026-10-15T10:00:00Z");
+    const recipient = {
+      ...session("one", "2026-10-15T10:01:00Z", "connecting"),
+      role: "recipient",
+    } as P2PShareSession;
+
+    useSharingStore.getState().upsertSession(sender);
+    useSharingStore.getState().upsertSession(recipient);
+    useSharingStore
+      .getState()
+      .upsertSession({ ...recipient, state: "transferring" });
+
+    const state = useSharingStore.getState();
+    expect(state.sessions).toHaveLength(2);
+    expect(selectSenderSession(state)?.state).toBe("created");
+    expect(selectRecipientSession(state)?.state).toBe("transferring");
   });
 
   it("removes a session the backend discarded", () => {

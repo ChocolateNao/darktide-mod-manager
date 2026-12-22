@@ -490,6 +490,8 @@ const messages = {
   "share.bothEndsHint":
     "Both ends have to stay running: a peer connection cannot be restored from a stored link.",
   "share.answerInvalid": "That is not an answer link.",
+  "share.missingOffer":
+    "This manager is not holding the sending side of that offer anymore. Create a new offer and send its answer link back before closing the last one.",
   "share.answerValid": "The link is valid.",
   "share.answerMismatch": "That answer doesn't match this offer.",
   "share.answerChecking": "Checking…",

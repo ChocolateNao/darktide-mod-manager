@@ -35,9 +35,10 @@ export function SendPanel({ session, link }: SendPanelProps) {
 
   const [answer, setAnswer] = useState("");
   const [answerError, setAnswerError] = useState<string | null>(null);
-  const [answerStatus, setAnswerStatus] = useState<
-    "valid" | "invalid" | "mismatch" | "checking" | null
-  >(null);
+  const [validation, setValidation] = useState<{
+    key: string;
+    status: "valid" | "mismatch";
+  } | null>(null);
 
   const setDraftAnswerLink = useSharingStore(
     (state) => state.setDraftAnswerLink
@@ -64,29 +65,42 @@ export function SendPanel({ session, link }: SendPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offerId]);
 
+  const trimmedAnswer = answer.trim();
+  const answerKey = offerId ? `${offerId}\n${trimmedAnswer}` : "";
+  const answerStatus =
+    !offerId || trimmedAnswer === ""
+      ? null
+      : !isAnswerLink(trimmedAnswer)
+        ? "invalid"
+        : validation?.key === answerKey
+          ? validation.status
+          : "checking";
+
   // Live answer validation, debounced: a wrong-kind link fails locally, a
   // well-formed one is checked against the offer without connecting.
   useEffect(() => {
     const trimmed = answer.trim();
-    if (!offerId || trimmed === "") {
-      setAnswerStatus(null);
-      return;
-    }
-    if (!isAnswerLink(trimmed)) {
-      setAnswerStatus("invalid");
-      return;
-    }
+    if (!offerId || trimmed === "" || !isAnswerLink(trimmed)) return;
 
-    setAnswerStatus("checking");
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void api
         .validateAnswerLink(offerId, trimmed)
         .then(() => {
-          if (!cancelled) setAnswerStatus("valid");
+          if (!cancelled) {
+            setValidation({
+              key: `${offerId}\n${trimmed}`,
+              status: "valid",
+            });
+          }
         })
         .catch(() => {
-          if (!cancelled) setAnswerStatus("mismatch");
+          if (!cancelled) {
+            setValidation({
+              key: `${offerId}\n${trimmed}`,
+              status: "mismatch",
+            });
+          }
         });
     }, 300);
     return () => {
@@ -103,8 +117,13 @@ export function SendPanel({ session, link }: SendPanelProps) {
 
   const submit = () => {
     const trimmed = answer.trim();
+    if (!offerId) {
+      setAnswerError(t("share.missingOffer"));
+      return;
+    }
+
     // A wrong link is a paste mistake and is caught here before any bridge call.
-    if (!offerId || !isAnswerLink(trimmed)) {
+    if (!isAnswerLink(trimmed)) {
       setAnswerError(t("share.answerInvalid"));
       return;
     }

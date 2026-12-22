@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Search, Undo2 } from "lucide-react";
+import { ClipboardPaste, Search, Undo2 } from "lucide-react";
 
 import { PreviewPanel } from "./PreviewPanel";
 
+import { pasteFromClipboard } from "@/bridge/dialogs";
 import { CopyButton, LongValue } from "@/components/common/CopyButton";
 import { ErrorNote, Hint } from "@/components/common/Surfaces";
 import { Button } from "@/components/ui/button";
@@ -139,14 +140,33 @@ export function ReceivePanel({ session }: ReceivePanelProps) {
           {linkError ? (
             <p className="text-xs text-destructive">{linkError}</p>
           ) : null}
-          <Button
-            onClick={inspect}
-            disabled={link.trim() === ""}
-            loading={readOffer.isPending}
-          >
-            <Search className="size-4" />
-            {t("share.previewOffer")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={inspect}
+              disabled={link.trim() === ""}
+              loading={readOffer.isPending}
+            >
+              <Search className="size-4" />
+              {t("share.previewOffer")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void pasteFromClipboard().then((text) => {
+                  const trimmed = text.trim();
+                  if (trimmed) {
+                    setLink(trimmed);
+                    setLinkError(null);
+                  }
+                });
+              }}
+            >
+              <ClipboardPaste className="size-4" />
+              {t("add.pasteLink")}
+            </Button>
+          </div>
           {readOffer.isError ? <ErrorNote error={readOffer.error} /> : null}
           <Hint>{t("share.linkHint")}</Hint>
         </>

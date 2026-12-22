@@ -27,6 +27,9 @@ export interface SharingState {
   reset: () => void;
 }
 
+const sessionIdentity = (session: P2PShareSession): string =>
+  `${session.role}:${session.offerId}`;
+
 /** Newest first, so a session that just changed state is the row in view. */
 function byRecency(left: P2PShareSession, right: P2PShareSession): number {
   const leftAt = left.updatedAt?.getTime() ?? left.createdAt?.getTime() ?? 0;
@@ -46,7 +49,7 @@ export const useSharingStore = create<SharingState>()((set) => ({
   upsertSession: (session) =>
     set((state) => {
       const rest = state.sessions.filter(
-        (entry) => entry.offerId !== session.offerId
+        (entry) => sessionIdentity(entry) !== sessionIdentity(session)
       );
       return { sessions: [session, ...rest].sort(byRecency) };
     }),
@@ -81,4 +84,16 @@ export function selectActiveSession(
   state: SharingState
 ): P2PShareSession | null {
   return state.sessions[0] ?? null;
+}
+
+export function selectSenderSession(
+  state: SharingState
+): P2PShareSession | null {
+  return state.sessions.find((session) => session.role === "sender") ?? null;
+}
+
+export function selectRecipientSession(
+  state: SharingState
+): P2PShareSession | null {
+  return state.sessions.find((session) => session.role === "recipient") ?? null;
 }
