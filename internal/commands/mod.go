@@ -1,12 +1,10 @@
 package commands
 
 import (
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/ChocolateNao/darktide-mod-manager/internal/games"
+	"github.com/ChocolateNao/darktide-mod-manager/internal/modfiles"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/api"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/domain"
 	appErrors "github.com/ChocolateNao/darktide-mod-manager/pkg/errors"
@@ -486,65 +484,18 @@ func (c *ModCommands) ListModFiles(id string) ([]ModFile, error) {
 	return files, nil
 }
 
-// maxModFileEntries caps a listing. The number is arbitrary; it is written down
-// because an unbounded walk of a user-controlled directory can hang the UI.
-const maxModFileEntries = 2000
-
 func collectModFiles(root string) ([]ModFile, error) {
-	info, err := os.Stat(root)
+	files, err := modfiles.Collect(root)
 	if err != nil {
 		return nil, err
 	}
 
-	if !info.IsDir() {
-		return []ModFile{}, nil
+	out := make([]ModFile, len(files))
+	for i, file := range files {
+		out[i] = ModFile{Path: file.Path, Name: file.Name, Size: file.Size, IsDir: file.IsDir}
 	}
 
-	files := make([]ModFile, 0, 64)
-
-	walkErr := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			// A file the manager cannot read is skipped: the listing is
-			// informational and not worth emptying over one bad entry.
-			if entry != nil && entry.IsDir() {
-				return fs.SkipDir
-			}
-
-			return nil
-		}
-
-		if len(files) >= maxModFileEntries {
-			return fs.SkipAll
-		}
-
-		if path == root {
-			return nil
-		}
-
-		relative, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			return nil
-		}
-
-		if entry.IsDir() {
-			files = append(files, ModFile{Path: relative, Name: entry.Name(), IsDir: true})
-			return nil
-		}
-
-		var size int64
-		if fileInfo, statErr := entry.Info(); statErr == nil {
-			size = fileInfo.Size()
-		}
-
-		files = append(files, ModFile{Path: relative, Name: entry.Name(), Size: size})
-
-		return nil
-	})
-	if walkErr != nil {
-		return nil, walkErr
-	}
-
-	return files, nil
+	return out, nil
 }
 
 // SymlinkStatus reports the state of each enabled mod's deployed links, and how

@@ -417,8 +417,8 @@ func TestGameCommands(t *testing.T) {
 	g.run(w, "game", "validate", w.localDir)
 	g.run(w, "game", "validate", "  ")
 	g.run(w, "game", "validate")
-	// `game set` does not exist — the path is configuration — and a user who
-	// types it must be told so without anything changing.
+	// `game set` validates before storing: a valid path is saved, and an invalid
+	// one is refused without changing the configured path.
 	g.run(w, "game", "set", w.gameDir)
 	g.run(w, "config", "get", "game.path")
 	g.run(w, "game", "set", w.localDir)

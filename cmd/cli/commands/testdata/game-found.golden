@@ -8,6 +8,11 @@ o   {
 o   "id": "darktide",
 o   "name": "Warhammer 40,000: Darktide",
 o   "description": "A first-person co-op shooter set in the Warhammer 40,000 universe.",
+o   "default_install_method": "symlink",
+o   "install_modes": [
+o   "mods_folder",
+o   "game_root"
+o   ],
 o   "default": true,
 o   "active": true
 o   }
@@ -23,6 +28,11 @@ o {
 o   "id": "darktide",
 o   "name": "Warhammer 40,000: Darktide",
 o   "description": "A first-person co-op shooter set in the Warhammer 40,000 universe.",
+o   "default_install_method": "symlink",
+o   "install_modes": [
+o   "mods_folder",
+o   "game_root"
+o   ],
 o   "default": true,
 o   "active": true
 o }
@@ -35,6 +45,11 @@ o {
 o   "id": "darktide",
 o   "name": "Warhammer 40,000: Darktide",
 o   "description": "A first-person co-op shooter set in the Warhammer 40,000 universe.",
+o   "default_install_method": "symlink",
+o   "install_modes": [
+o   "mods_folder",
+o   "game_root"
+o   ],
 o   "default": true,
 o   "active": true
 o }
@@ -108,13 +123,13 @@ $ dmm --config <config> --cache <cache> --storage <storage> game validate
 e error: accepts 1 arg(s), received 0
 ! exit 1
 $ dmm --config <config> --cache <cache> --storage <storage> game set <game>
-e error: unknown command "set" for "dmm game"
-! exit 1
+o game path set to <game>
+! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> config get game.path
 o <game>
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> game set <local>
-e error: unknown command "set" for "dmm game"
+e error: GAME_INVALID: "<local>" does not look like a Warhammer 40,000: Darktide installation: expected Darktide.exe or data/mods inside it
 ! exit 1
 $ dmm --config <config> --cache <cache> --storage <storage> config get game.path
 o <game>

@@ -468,11 +468,11 @@ func TestCollectModFilesListsWhatIsInside(t *testing.T) {
 	assert.Equal(t, int64(18), byPath["mod.toml"].Size)
 	assert.False(t, byPath["mod.toml"].IsDir)
 
-	require.Contains(t, byPath, filepath.Join("scripts"))
-	assert.True(t, byPath[filepath.Join("scripts")].IsDir)
+	require.Contains(t, byPath, "scripts")
+	assert.True(t, byPath["scripts"].IsDir)
 
-	require.Contains(t, byPath, filepath.Join("scripts", "main.lua"))
-	assert.Equal(t, "main.lua", byPath[filepath.Join("scripts", "main.lua")].Name)
+	require.Contains(t, byPath, "scripts/main.lua")
+	assert.Equal(t, "main.lua", byPath["scripts/main.lua"].Name)
 }
 
 func TestCollectModFilesAnswersEmptyForAFileOrNothing(t *testing.T) {

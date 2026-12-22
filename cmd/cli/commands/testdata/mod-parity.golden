@@ -1,0 +1,62 @@
+$ dmm --config <config> --cache <cache> --storage <storage> mod install local betterui
+o installed betterui 0.0.0 (enabled)
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod files betterui
+o TYPE  SIZE  PATH
+o file  117 B  mod.toml
+o dir  -  textures
+o file  21 B  textures/hud.dds
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod files betterui --json
+o [
+o   {
+o   "path": "mod.toml",
+o   "name": "mod.toml",
+o   "size": 117,
+o   "is_dir": false
+o   },
+o   {
+o   "path": "textures",
+o   "name": "textures",
+o   "size": 0,
+o   "is_dir": true
+o   },
+o   {
+o   "path": "textures/hud.dds",
+o   "name": "hud.dds",
+o   "size": 21,
+o   "is_dir": false
+o   }
+o ]
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod files nothing-here
+e error: MOD_NOT_FOUND: mod "nothing-here" is not installed
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> mod load-order
+o betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod load-order --json
+o [
+o   "betterui"
+o ]
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod order
+o betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod cancel-update betterui
+o cancelled update of betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod cancel-update betterui --json
+o {
+o   "cancelled": true,
+o   "mod_id": "betterui"
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod refresh
+o mods refreshed
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod refresh --json
+o {
+o   "refreshed": true
+o }
+! exit 0

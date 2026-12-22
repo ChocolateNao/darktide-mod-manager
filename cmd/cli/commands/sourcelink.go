@@ -28,9 +28,32 @@ func newSourceLinkCommand(s *session) *cobra.Command {
 		Args: cobra.NoArgs,
 	}
 
-	cmd.AddCommand(newModSourceCommand(s), newModSourceListCommand(s))
+	cmd.AddCommand(newModSourceCommand(s), newModSourceListCommand(s), newModSourceTargetsCommand(s))
 
 	return cmd
+}
+
+func newModSourceTargetsCommand(s *session) *cobra.Command {
+	targets := []string{"auto", "source", "download", "update"}
+
+	return &cobra.Command{
+		Use:   "targets",
+		Short: "List the link targets --target accepts",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, targets)
+			}
+
+			for _, target := range targets {
+				if _, err := fmt.Fprintln(s.env.Out, target); err != nil {
+					return err
+				}
+			}
+
+			return nil
+		},
+	}
 }
 
 // sourceLinkView is the JSON and text shape of one mod's links; the fallback is a

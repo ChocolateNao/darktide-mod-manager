@@ -1,0 +1,90 @@
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p stun
+o stun:stun.l.google.com:19302
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p stun --json
+o [
+o   "stun:stun.l.google.com:19302"
+o ]
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p session missing-offer
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p session missing-offer --json
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p validate missing-offer not-a-link
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p discard missing-offer
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p send missing-offer not-a-link
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p await missing-offer
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> share p2p await-rejection missing-offer
+e error: SHARE_NOT_FOUND: share missing-offer is not in this session
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> mod source targets
+o auto
+o source
+o download
+o update
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod source targets --json
+o [
+o   "auto",
+o   "source",
+o   "download",
+o   "update"
+o ]
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> actions show darktide:open_workshop
+o id:  darktide:open_workshop
+o name:  Open Workshop Page
+o game:  darktide
+o description:  Open a mod's Steam Workshop page, so it can be updated by hand.
+o category:  game
+o platform:  universal
+o requires game:  no
+o dangerous:  no
+o available here: yes
+o options:  workshop-id*
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> actions show darktide:open_workshop --json
+o {
+o   "id": "darktide:open_workshop",
+o   "game_id": "darktide",
+o   "display_name": "Open Workshop Page",
+o   "description": "Open a mod's Steam Workshop page, so it can be updated by hand.",
+o   "category": "game",
+o   "icon": "steam",
+o   "platform": "universal",
+o   "options": [
+o   {
+o   "name": "workshop_id",
+o   "flag": "workshop-id",
+o   "type": "string",
+o   "label": "Workshop item id",
+o   "description": "The numeric id at the end of the mod's workshop URL.",
+o   "required": true
+o   }
+o   ],
+o   "requires_game": false,
+o   "dangerous": false,
+o   "available": true
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> actions show darktide:nope
+e error: ACTION_NOT_FOUND: no action "darktide:nope" is registered
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> cache root
+o <cache>
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> cache root --json
+o {
+o   "path": "<cache>"
+o }
+! exit 0

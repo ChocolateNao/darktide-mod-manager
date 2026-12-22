@@ -16,10 +16,10 @@ func newGameCommand(s *session) *cobra.Command {
 		// `dmm config set game.path`.
 		Long: "List, switch, and inspect games.\n\n" +
 			"`game list` shows the registered games and which one is active;\n" +
-			"`game use <id>` switches the active game and remembers it; and\n" +
+			"`game use <id>` switches the active game and remembers it;\n" +
+			"`game set <path>` validates and saves an installation path; and\n" +
 			"`game detect`/`info`/`path`/`validate` work on the active game's\n" +
-			"installation. There is no `game set`: the installation path is\n" +
-			"configuration, so set it with `dmm config set game.path <path>`.\n\n" +
+			"installation.\n\n" +
 			"How mods reach the game folder is configuration too: each game\n" +
 			"uses the install method its definition prefers unless you override\n" +
 			"it with `dmm config set games.<id>.install_method direct`.",
@@ -32,6 +32,7 @@ func newGameCommand(s *session) *cobra.Command {
 		newGameCurrentCommand(s),
 		newGameDetectCommand(s),
 		newGamePathCommand(s),
+		newGameSetCommand(s),
 		newGameValidateCommand(s),
 		newGameInfoCommand(s),
 	)
@@ -40,20 +41,24 @@ func newGameCommand(s *session) *cobra.Command {
 }
 
 type gameView struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	Default     bool   `json:"default"`
-	Active      bool   `json:"active"`
+	ID                   string   `json:"id"`
+	Name                 string   `json:"name"`
+	Description          string   `json:"description,omitempty"`
+	DefaultInstallMethod string   `json:"default_install_method,omitempty"`
+	InstallModes         []string `json:"install_modes,omitempty"`
+	Default              bool     `json:"default"`
+	Active               bool     `json:"active"`
 }
 
 func newGameView(info api.GameInfo) gameView {
 	return gameView{
-		ID:          info.ID,
-		Name:        info.DisplayName,
-		Description: info.Description,
-		Default:     info.IsDefault,
-		Active:      info.IsActive,
+		ID:                   info.ID,
+		Name:                 info.DisplayName,
+		Description:          info.Description,
+		DefaultInstallMethod: info.DefaultInstallMethod,
+		InstallModes:         info.InstallModes,
+		Default:              info.IsDefault,
+		Active:               info.IsActive,
 	}
 }
 
@@ -300,6 +305,41 @@ func newGamePathCommand(s *session) *cobra.Command {
 	)
 
 	return command
+}
+
+func newGameSetCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "set <path>",
+		Short: "Validate and save a game installation path",
+		Long: "Validate a folder as the active game's installation and, when it\n" +
+			"looks valid, store it for this run and the next. An invalid path is\n" +
+			"refused and leaves the configured path unchanged.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			ctx := cmd.Context()
+			if err := client.SetGamePath(ctx, args[0]); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				install, err := client.CurrentGame(ctx)
+				if err != nil {
+					return err
+				}
+
+				return writeJSON(s.env.Out, newInstallView(*install))
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "game path set to %s\n", strings.TrimSpace(args[0]))
+
+			return err
+		},
+	}
 }
 
 func newGameValidateCommand(s *session) *cobra.Command {

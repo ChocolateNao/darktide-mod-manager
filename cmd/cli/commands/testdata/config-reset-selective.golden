@@ -1,0 +1,23 @@
+$ dmm --config <config> --cache <cache> --storage <storage> mod install local betterui
+o installed betterui 0.0.0 (enabled)
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> config reset --mod-data
+e error: refusing to delete all data without --yes
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> config reset --yes --mod-data
+o mod data deleted
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod list
+o No mods are installed.
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> config get game.path
+o <game>
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> config reset --yes --settings
+o configuration reset
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> config get game.path
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> config reset --yes
+o all data deleted
+! exit 0

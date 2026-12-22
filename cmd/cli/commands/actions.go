@@ -25,6 +25,7 @@ func newActionsCommand(s *session) *cobra.Command {
 	}
 	group.AddCommand(
 		newActionsListCommand(s),
+		newActionsShowCommand(s),
 		newActionsRunCommand(s),
 	)
 
@@ -174,6 +175,57 @@ func optionNames(options []actionOptionView) string {
 	}
 
 	return strings.Join(names, ",")
+}
+
+func newActionsShowCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "show <action-id>",
+		Short: "Show one action and the options it accepts",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			action, err := client.GetGameAction(domain.ActionID(strings.TrimSpace(args[0])))
+			if err != nil {
+				return err
+			}
+
+			available, err := client.ListAvailableGameActions(action.GameID, "")
+			if err != nil {
+				return err
+			}
+
+			runnable := false
+			for _, entry := range available {
+				if entry.ID == action.ID {
+					runnable = true
+					break
+				}
+			}
+
+			view := viewOfAction(*action, runnable)
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, view)
+			}
+
+			fields := &Fields{}
+			fields.Set("id", view.ID)
+			fields.Set("name", view.DisplayName)
+			fields.Set("game", view.GameID)
+			fields.SetOrDash("description", view.Description)
+			fields.SetOrDash("category", view.Category)
+			fields.Set("platform", view.Platform)
+			fields.Set("requires game", yesNo(view.RequiresGame))
+			fields.Set("dangerous", yesNo(view.Dangerous))
+			fields.Set("available here", yesNo(view.Available))
+			fields.Set("options", optionNames(view.Options))
+
+			return fields.Render(s.env.Out)
+		},
+	}
 }
 
 func newActionsRunCommand(s *session) *cobra.Command {

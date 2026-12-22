@@ -34,9 +34,16 @@ func newShareP2PCommand(s *session) *cobra.Command {
 		newShareP2PAcceptCommand(s),
 		newShareP2PPreviewCommand(s),
 		newShareP2PRejectCommand(s),
+		newShareP2PValidateCommand(s),
+		newShareP2PSendCommand(s),
+		newShareP2PAwaitCommand(s),
+		newShareP2PAwaitRejectedCommand(s),
 		newShareP2PInstallCommand(s),
 		newShareP2PSessionsCommand(s),
+		newShareP2PSessionCommand(s),
+		newShareP2PDiscardCommand(s),
 		newShareP2PCancelCommand(s),
+		newShareP2PSTUNCommand(s),
 	)
 
 	return group
@@ -592,6 +599,229 @@ func (s *session) rejectOffer(
 	fmt.Fprintln(s.env.Out, "The mods are still available from the links above.")
 
 	return nil
+}
+
+func newShareP2PValidateCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "validate <offer-id> <answer-link>",
+		Short: "Check an answer link against an offer without connecting",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			offerID := strings.TrimSpace(args[0])
+			if err := client.ValidateAnswerP2PShare(cmd.Context(), offerID, strings.TrimSpace(args[1])); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{"offer_id": offerID, "valid": true})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "answer link is valid for %s\n", offerID)
+
+			return err
+		},
+	}
+}
+
+func newShareP2PSendCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "send <offer-id> <answer-link>",
+		Short: "Send a share using an answer link",
+		Long: "Complete a share with the recipient's answer link. Blocks until the\n" +
+			"transfer finishes and prints the session state.",
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			offerID := strings.TrimSpace(args[0])
+			if err := client.SendP2PShare(cmd.Context(), offerID, strings.TrimSpace(args[1])); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				session, err := client.GetP2PShareSession(cmd.Context(), offerID)
+				if err != nil {
+					return err
+				}
+
+				if session == nil {
+					return writeJSON(s.env.Out, nil)
+				}
+
+				return writeJSON(s.env.Out, viewOfSession(*session))
+			}
+
+			return s.writeSessionOutcome(cmd.Context(), client, offerID)
+		},
+	}
+}
+
+func newShareP2PAwaitCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "await <offer-id>",
+		Short: "Wait for a share's archives to arrive and verify them",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			offerID := strings.TrimSpace(args[0])
+			if err := client.AwaitP2PShare(cmd.Context(), offerID); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{"offer_id": offerID, "received": true})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "received and verified %s\n", offerID)
+
+			return err
+		},
+	}
+}
+
+func newShareP2PAwaitRejectedCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "await-rejection <offer-id>",
+		Short: "Wait until a refusal reaches the sender",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			offerID := strings.TrimSpace(args[0])
+			if err := client.AwaitRejectedP2PShare(cmd.Context(), offerID); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{"offer_id": offerID, "delivered": true})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "refusal delivered for %s\n", offerID)
+
+			return err
+		},
+	}
+}
+
+func newShareP2PSessionCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "session <offer-id>",
+		Short: "Show one share session",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			offerID := strings.TrimSpace(args[0])
+			session, err := client.GetP2PShareSession(cmd.Context(), offerID)
+			if err != nil {
+				return err
+			}
+
+			if session == nil {
+				if s.opts.asJSON {
+					return writeJSON(s.env.Out, nil)
+				}
+
+				_, err = fmt.Fprintf(s.env.Out, "No share %s in this session.\n", offerID)
+				return err
+			}
+
+			view := viewOfSession(*session)
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, view)
+			}
+
+			fields := &Fields{}
+			fields.Set("offer", view.OfferID)
+			fields.Set("role", view.Role)
+			fields.Set("game", view.GameID)
+			fields.Set("state", view.State)
+			fields.SetOrDash("peer", view.Peer)
+			fields.Setf("mods", "%d", view.ModCount)
+			fields.Setf("received", "%s / %s", humanSize(view.Transferred), humanSize(view.TotalSize))
+			fields.Set("created", view.CreatedAt)
+			fields.SetOrDash("expires", view.ExpiresAt)
+			fields.SetOrDash("reason", view.Reason)
+
+			return fields.Render(s.env.Out)
+		},
+	}
+}
+
+func newShareP2PDiscardCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "discard <offer-id>",
+		Short: "Drop a finished share's staged archives without installing them",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			offerID := strings.TrimSpace(args[0])
+			if err := client.DiscardP2PShare(cmd.Context(), offerID); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{"offer_id": offerID, "discarded": true})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "discarded %s\n", offerID)
+
+			return err
+		},
+	}
+}
+
+func newShareP2PSTUNCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "stun",
+		Short: "Print the STUN servers shares use by default",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			servers := client.DefaultSTUNServers()
+			if servers == nil {
+				servers = []string{}
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, servers)
+			}
+
+			for _, server := range servers {
+				if _, err := fmt.Fprintln(s.env.Out, server); err != nil {
+					return err
+				}
+			}
+
+			return nil
+		},
+	}
 }
 
 // newShareP2PInstallCommand installs a share already received in this session.

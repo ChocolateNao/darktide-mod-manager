@@ -1,0 +1,82 @@
+$ dmm --config <config> --cache <cache> --storage <storage> source show local
+o id:  local
+o name:  Local folders
+o version:  1.0.0
+o description:  Mods already on this computer, discovered from folders you configure
+o enabled:  yes
+o authenticated:  no
+o can search:  yes
+o can authenticate: no
+o needs a key:  no
+o has a key:  no
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source show local --json
+o {
+o   "id": "local",
+o   "name": "Local folders",
+o   "description": "Mods already on this computer, discovered from folders you configure",
+o   "version": "1.0.0",
+o   "supports_search": true,
+o   "supports_auth": false,
+o   "requires_api_key": false,
+o   "has_api_key": false,
+o   "enabled": true,
+o   "authenticated": false
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source show nosuchsource
+e error: SOURCE_NOT_FOUND: no mod source with id "nosuchsource" is registered
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> source mod local betterui
+o id:  betterui
+o name:  betterui
+o version:  0.0.0
+o author:  -
+o source:  local
+o description:  -
+o tags:  -
+o dependencies: -
+o conflicts:  -
+o page:  -
+o download:  -
+o update:  -
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source mod local betterui --json
+o {
+o   "id": "betterui",
+o   "name": "betterui",
+o   "version": "0.0.0",
+o   "source": "local",
+o   "path": "<local>/Better UI 1.2.0.zip",
+o   "enabled": false
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source mod local nothing
+e error: MOD_NOT_FOUND: mod "nothing" not found in the configured local folders
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> source inspect <local>/Better UI 1.2.0.zip
+o source:  local
+o mod:  betterui
+o name:  betterui
+o version: 0.0.0
+o author:  -
+o path:  <local>/Better UI 1.2.0.zip
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source inspect <local>/Better UI 1.2.0.zip --json
+o {
+o   "mod": {
+o   "source_id": "local",
+o   "mod_id": "betterui",
+o   "name": "betterui",
+o   "version": "0.0.0",
+o   "path": "<local>/Better UI 1.2.0.zip"
+o   },
+o   "recognised": true
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source inspect <work>/empty
+o No source recognised <work>/empty.
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> source inspect <work>/missing
+e error: NOT_FOUND: inspect local path "<work>/missing": stat <work>/missing: no such file or directory
+! exit 1

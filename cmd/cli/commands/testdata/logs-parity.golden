@@ -1,0 +1,51 @@
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs settings
+o level:  info
+o directory:  <work>/logs
+o file:  <work>/logs/dmm.log
+o max size:  10 MB
+o max backups:  5
+o max age:  30 days
+o compress:  yes
+o console only:  no
+o redacted fields: no
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs settings --json
+o {
+o   "level": "info",
+o   "directory": "<work>/logs",
+o   "file": "<work>/logs/dmm.log",
+o   "max_size_mb": 10,
+o   "max_backups": 5,
+o   "max_age_days": 30,
+o   "compress": true,
+o   "console_only": false,
+o   "has_redact_fields": false
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact
+o No extra redact fields are configured.
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact secret_token api_key
+o redact fields set to secret_token, api_key
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact
+o secret_token
+o api_key
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact --json
+o {
+o   "fields": [
+o   "secret_token",
+o   "api_key"
+o   ]
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact --clear
+o cleared extra redact fields
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact
+o No extra redact fields are configured.
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> --log-dir <work>/logs logs redact --clear secret_token
+e error: INVALID_ARGUMENT: --clear cannot be combined with field names
+! exit 1

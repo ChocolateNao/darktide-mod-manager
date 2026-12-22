@@ -2,8 +2,12 @@ package commands
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
+	"github.com/ChocolateNao/darktide-mod-manager/internal/platform"
+	"github.com/ChocolateNao/darktide-mod-manager/pkg/api"
+	"github.com/ChocolateNao/darktide-mod-manager/pkg/domain"
 	"github.com/spf13/cobra"
 )
 
@@ -19,6 +23,10 @@ func newConfigCommand(s *session) *cobra.Command {
 		newConfigGetCommand(s),
 		newConfigSetCommand(s),
 		newConfigEditCommand(s),
+		newConfigPathCommand(s),
+		newConfigOpenCommand(s),
+		newConfigKeysCommand(s),
+		newConfigPathsCommand(s),
 		newConfigResetCommand(s),
 	)
 
@@ -115,14 +123,129 @@ func newConfigSetCommand(s *session) *cobra.Command {
 	return command
 }
 
+func newConfigPathCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:     "path",
+		Aliases: []string{"file"},
+		Short:   "Print the settings file path",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			path, err := client.ConfigPath()
+			if err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]string{"path": path})
+			}
+
+			_, err = fmt.Fprintln(s.env.Out, path)
+
+			return err
+		},
+	}
+}
+
+func newConfigOpenCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "open",
+		Short: "Open the settings folder in the file manager",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			path, err := client.ConfigPath()
+			if err != nil {
+				return err
+			}
+
+			dir := filepath.Dir(path)
+			if err := platform.OpenDirectory(cmd.Context(), domain.CurrentPlatform(), dir); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]string{"directory": dir})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "opened %s\n", dir)
+
+			return err
+		},
+	}
+}
+
+func newConfigKeysCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "keys",
+		Short: "List every addressable setting key",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			keys := api.ConfigKeys()
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, keys)
+			}
+
+			for _, key := range keys {
+				if _, err := fmt.Fprintln(s.env.Out, key); err != nil {
+					return err
+				}
+			}
+
+			return nil
+		},
+	}
+}
+
+func newConfigPathsCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:     "paths",
+		Aliases: []string{"default-paths"},
+		Short:   "Print the default storage and cache folders",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dirs, err := platform.CurrentDirs()
+			if err != nil {
+				return err
+			}
+
+			paths := api.DefaultPaths{Storage: dirs.StorageRoot(), Cache: dirs.Cache}
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, paths)
+			}
+
+			fields := &Fields{}
+			fields.Set("storage", paths.Storage)
+			fields.Set("cache", paths.Cache)
+
+			return fields.Render(s.env.Out)
+		},
+	}
+}
+
 func newConfigResetCommand(s *session) *cobra.Command {
-	var confirmed bool
+	var (
+		confirmed   bool
+		modData     bool
+		resetConfig bool
+	)
 
 	command := &cobra.Command{
 		Use:   "reset",
 		Short: "Delete all mods, the cache and every setting",
 		Long: "Delete every managed mod, clear the download cache and restore the\n" +
-			"default configuration. This action cannot be undone.",
+			"default configuration. This action cannot be undone.\n\n" +
+			"Pass --mod-data or --settings to delete only the chosen part: --mod-data\n" +
+			"removes mods and the download cache while keeping settings, and\n" +
+			"--settings resets the settings while keeping installed mods.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !confirmed {
@@ -134,8 +257,44 @@ func newConfigResetCommand(s *session) *cobra.Command {
 				return err
 			}
 
-			if err := client.DeleteAllData(cmd.Context()); err != nil {
+			ctx := cmd.Context()
+			selective := cmd.Flags().Changed("mod-data") || cmd.Flags().Changed("settings")
+
+			if selective {
+				err = client.DeleteData(ctx, api.DeleteDataOptions{
+					ModData: modData,
+					Config:  resetConfig,
+				})
+			} else {
+				err = client.DeleteAllData(ctx)
+			}
+
+			if err != nil {
 				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{
+					"deleted":  true,
+					"mod_data": !selective || modData,
+					"config":   !selective || resetConfig,
+				})
+			}
+
+			if selective {
+				if modData {
+					_, err = fmt.Fprintln(s.env.Out, "mod data deleted")
+					if err != nil {
+						return err
+					}
+				}
+
+				if resetConfig {
+					_, err = fmt.Fprintln(s.env.Out, "configuration reset")
+					return err
+				}
+
+				return nil
 			}
 
 			_, err = fmt.Fprintln(s.env.Out, "all data deleted")
@@ -143,7 +302,9 @@ func newConfigResetCommand(s *session) *cobra.Command {
 			return err
 		},
 	}
-	command.Flags().BoolVar(&confirmed, "yes", false, "confirm deleting all data")
+	command.Flags().BoolVar(&confirmed, "yes", false, "confirm deleting data")
+	command.Flags().BoolVar(&modData, "mod-data", false, "delete installed mods, cache and share records")
+	command.Flags().BoolVar(&resetConfig, "settings", false, "reset the configuration file to defaults")
 
 	return command
 }

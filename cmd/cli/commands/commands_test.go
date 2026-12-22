@@ -609,12 +609,16 @@ func TestNewRootCommandHasTheWholeTree(t *testing.T) {
 		"mod", "source", "game", "cache", "config", "manifest", "version",
 		"list", "show", "install", "uninstall", "enable", "disable", "update",
 		"reorder", "path", "relink", "symlink-status", "conflicts", "share", "import-link",
-		"hooks",
-		"search", "auth", "test",
-		"detect", "validate", "info", "use", "current",
-		"clear", "prune",
-		"show", "get", "set", "edit",
-		"init",
+		"hooks", "files", "load-order", "refresh", "cancel-update", "open", "path",
+		"validate", "run", "types", "phases",
+		"search", "auth", "test", "inspect", "mod",
+		"detect", "validate", "info", "use", "current", "set",
+		"clear", "prune", "root",
+		"show", "get", "set", "edit", "keys", "paths",
+		"settings", "redact",
+		"stun", "validate", "send", "await", "await-rejection", "session",
+		"discard", "targets",
+		"init", "p2p", "logs", "actions", "update",
 	}
 	for _, name := range want {
 		assert.True(t, found[name], "the tree has no %q command", name)

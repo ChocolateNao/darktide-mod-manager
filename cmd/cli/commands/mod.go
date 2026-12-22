@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ChocolateNao/darktide-mod-manager/internal/modfiles"
+	"github.com/ChocolateNao/darktide-mod-manager/internal/platform"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/api"
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/domain"
 	appErrors "github.com/ChocolateNao/darktide-mod-manager/pkg/errors"
@@ -31,10 +33,15 @@ func newModCommand(s *session) *cobra.Command {
 		newModEnableCommand(s),
 		newModDisableCommand(s),
 		newModUpdateCommand(s),
+		newModCancelUpdateCommand(s),
+		newModRefreshCommand(s),
+		newModLoadOrderCommand(s),
+		newModFilesCommand(s),
 		newModReorderCommand(s),
 		newModHooksCommand(s),
 		newSourceLinkCommand(s),
 		newModPathCommand(s),
+		newModOpenCommand(s),
 		newModRelinkCommand(s),
 		newModSymlinkStatusCommand(s),
 		newModConflictsCommand(s),
@@ -54,10 +61,17 @@ type modView struct {
 	Version       string   `json:"version,omitempty"`
 	Author        string   `json:"author,omitempty"`
 	Source        string   `json:"source,omitempty"`
+	SourceURL     string   `json:"source_url,omitempty"`
+	DownloadURL   string   `json:"download_url,omitempty"`
+	UpdateURL     string   `json:"update_url,omitempty"`
+	Description   string   `json:"description,omitempty"`
 	Path          string   `json:"path,omitempty"`
 	InstallMode   string   `json:"install_mode,omitempty"`
 	ModFolderName string   `json:"mod_folder_name,omitempty"`
 	Tags          []string `json:"tags,omitempty"`
+	Issues        []string `json:"issues,omitempty"`
+	Dependencies  []string `json:"dependencies,omitempty"`
+	ConflictsWith []string `json:"conflicts_with,omitempty"`
 	Priority      int      `json:"priority,omitempty"`
 	Hooks         int      `json:"hooks,omitempty"`
 	Enabled       bool     `json:"enabled"`
@@ -71,10 +85,17 @@ func newModView(mod api.Mod) modView {
 		Version:       mod.Version,
 		Author:        mod.Author,
 		Source:        mod.SourceID,
+		SourceURL:     mod.SourceURL,
+		DownloadURL:   mod.DownloadURL,
+		UpdateURL:     mod.UpdateURL,
+		Description:   mod.Description,
 		Enabled:       mod.Enabled,
 		Priority:      mod.Priority,
 		Path:          mod.LocalPath,
 		Tags:          mod.Tags,
+		Issues:        mod.Issues,
+		Dependencies:  mod.Dependencies,
+		ConflictsWith: mod.ConflictsWith,
 		Hooks:         mod.Hooks.Count(),
 		InstallMode:   string(mod.InstallMode),
 		ModFolderName: mod.ModFolderName,
@@ -408,12 +429,12 @@ func newModUpdateCommand(s *session) *cobra.Command {
 				// --check is honoured here too: a script polling for updates
 				// would otherwise install them.
 				if checkOnly {
-					updates, err := client.CheckModUpdates(ctx)
+					info, err := client.CheckModUpdate(ctx, args[0])
 					if err != nil {
 						return err
 					}
 
-					return s.reportUpdates(updates, args[0], true)
+					return s.reportUpdates([]api.ModUpdateInfo{*info}, args[0], true)
 				}
 
 				mod, err := client.ApplyUpdate(ctx, args[0])
@@ -447,6 +468,144 @@ func newModUpdateCommand(s *session) *cobra.Command {
 	command.Flags().BoolVar(&checkOnly, "check", false, "report what is available without updating")
 
 	return command
+}
+
+func newModCancelUpdateCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "cancel-update <mod>",
+		Short: "Stop a running update of a mod",
+		Long: "Stop an update of <mod> that is running now. Cancelling an update\n" +
+			"that is not running succeeds: the intended state is \"not updating\"\n" +
+			"either way.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			if err := client.CancelUpdate(cmd.Context(), args[0]); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{
+					"mod_id":    args[0],
+					"cancelled": true,
+				})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "cancelled update of %s\n", args[0])
+
+			return err
+		},
+	}
+}
+
+func newModRefreshCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "refresh",
+		Short: "Reconcile installed mods with the files on disk",
+		Long: "Re-check every installed mod's payload folder and deployed links:\n" +
+			"a mod whose payload vanished is disabled and damaged links are\n" +
+			"repaired.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			if err := client.RefreshMods(cmd.Context()); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{"refreshed": true})
+			}
+
+			_, err = fmt.Fprintln(s.env.Out, "mods refreshed")
+
+			return err
+		},
+	}
+}
+
+func newModLoadOrderCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:     "load-order",
+		Aliases: []string{"order"},
+		Short:   "Print the current mod load order",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			order, err := client.LoadOrder(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			if order == nil {
+				order = []string{}
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, order)
+			}
+
+			if len(order) == 0 {
+				_, err = fmt.Fprintln(s.env.Out, "No mods are installed.")
+				return err
+			}
+
+			for _, id := range order {
+				if _, err := fmt.Fprintln(s.env.Out, id); err != nil {
+					return err
+				}
+			}
+
+			return nil
+		},
+	}
+}
+
+func newModFilesCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "files <mod>",
+		Short: "List the files inside an installed mod",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			root, err := client.ModPath(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+
+			files, err := modfiles.Collect(root)
+			if err != nil {
+				return err
+			}
+
+			table := NewTable("TYPE", "SIZE", "PATH")
+			for _, file := range files {
+				kind, size := "file", humanSize(file.Size)
+				if file.IsDir {
+					kind, size = "dir", "-"
+				}
+
+				table.Add(kind, size, file.Path)
+			}
+
+			return s.writeJSONOrTable(s.env.Out, files, table, "This mod has no files.")
+		},
+	}
 }
 
 // reportUpdates prints what a check found, optionally narrowed to one mod. An id
@@ -618,6 +777,39 @@ func newModPathCommand(s *session) *cobra.Command {
 			}
 
 			_, err = fmt.Fprintln(s.env.Out, path)
+
+			return err
+		},
+	}
+}
+
+func newModOpenCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:     "open <mod>",
+		Aliases: []string{"reveal"},
+		Short:   "Open an installed mod's folder in the file manager",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			ctx := cmd.Context()
+			path, err := client.ModPath(ctx, args[0])
+			if err != nil {
+				return err
+			}
+
+			if err := platform.OpenDirectory(ctx, domain.CurrentPlatform(), path); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]string{"mod_id": args[0], "path": path})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "opened %s\n", path)
 
 			return err
 		},

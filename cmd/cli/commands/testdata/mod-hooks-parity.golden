@@ -1,0 +1,100 @@
+$ dmm --config <config> --cache <cache> --storage <storage> mod install local betterui
+o installed betterui 0.0.0 (enabled)
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks phases
+o PHASE
+o pre_install
+o post_install
+o pre_enable
+o post_enable
+o pre_disable
+o post_disable
+o pre_uninstall
+o post_uninstall
+o pre_update
+o post_update
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks phases --json
+o [
+o   "pre_install",
+o   "post_install",
+o   "pre_enable",
+o   "post_enable",
+o   "pre_disable",
+o   "post_disable",
+o   "pre_uninstall",
+o   "post_uninstall",
+o   "pre_update",
+o   "post_update"
+o ]
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks types
+o TYPE  RUNNABLE
+o lua  yes
+o javascript  yes
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks types --json
+o [
+o   {
+o   "type": "lua",
+o   "supported": true
+o   },
+o   {
+o   "type": "javascript",
+o   "supported": true
+o   }
+o ]
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks validate betterui --content x = 1
+o hook script is valid for betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks validate betterui --content x = 1 --json
+o {
+o   "mod_id": "betterui",
+o   "valid": true
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks validate betterui --type javascript --content 1 + 1
+o hook script is valid for betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks validate betterui
+e error: INVALID_ARGUMENT: give the script with --content or --file
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks validate nothing-here --content x
+e error: MOD_NOT_FOUND: mod "nothing-here" is not installed
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks run betterui --content x = 1
+o ran lua script against betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks run betterui --content x = 1 --json
+o {
+o   "language": "lua",
+o   "mod_id": "betterui",
+o   "ran": true
+o }
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks run betterui --type javascript --content 1 + 1
+o ran javascript script against betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks run betterui --content not valid lua ???
+e error: HOOK_INVALID: lua syntax error: <string> line:1(column:3) near 'not': syntax error: <string> line:1(column:3) near 'not': syntax error
+! exit 1
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks add betterui --phase pre_enable --content x = 1 --disabled
+o added lua script to pre_enable of betterui
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks list betterui
+o PHASE  #  TYPE  STATE  TIMEOUT  EFFECTIVE  SCRIPT
+o pre_enable  1  lua  paused  default  10s  x = 1
+! exit 0
+$ dmm --config <config> --cache <cache> --storage <storage> mod hooks list betterui --json
+o [
+o   {
+o   "phase": "pre_enable",
+o   "type": "lua",
+o   "content": "x = 1",
+o   "position": 1,
+o   "effective_timeout": 10,
+o   "disabled": true
+o   }
+o ]
+! exit 0

@@ -50,6 +50,8 @@ func newLogCommand(s *session) *cobra.Command {
 		newLogListCommand(s),
 		newLogDirCommand(s),
 		newLogLevelCommand(s),
+		newLogSettingsCommand(s),
+		newLogRedactCommand(s),
 		newLogOpenCommand(s),
 		newLogCleanCommand(s),
 	)
@@ -525,6 +527,153 @@ func logLevelName(value string) (string, error) {
 	return "", appErrors.New(appErrors.ErrCodeInvalidArgument,
 		"%q is not a log level: expected one of %s", strings.TrimSpace(value),
 		strings.Join(logLevels, ", "))
+}
+
+type logSettingsView struct {
+	Level        string `json:"level"`
+	Directory    string `json:"directory"`
+	File         string `json:"file"`
+	MaxSizeMB    int    `json:"max_size_mb"`
+	MaxBackups   int    `json:"max_backups"`
+	MaxAgeDays   int    `json:"max_age_days"`
+	Compress     bool   `json:"compress"`
+	ConsoleOnly  bool   `json:"console_only"`
+	RedactFields bool   `json:"has_redact_fields"`
+}
+
+func newLogSettingsCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "settings",
+		Short: "Show the effective logging settings",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			service, err := s.logService(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			cfg := service.Applied()
+			view := logSettingsView{
+				Level:        service.Level().String(),
+				Directory:    service.Directory(),
+				MaxSizeMB:    cfg.MaxSizeMB,
+				MaxBackups:   cfg.MaxBackups,
+				MaxAgeDays:   cfg.MaxAgeDays,
+				Compress:     cfg.Compress,
+				ConsoleOnly:  service.Directory() == "",
+				RedactFields: len(cfg.Redact) > 0,
+			}
+			if service.Directory() != "" {
+				view.File = logging.LogPath(service.Directory())
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, view)
+			}
+
+			fields := &Fields{}
+			fields.Set("level", view.Level)
+			fields.SetOrDash("directory", view.Directory)
+			fields.SetOrDash("file", view.File)
+			fields.Setf("max size", "%d MB", view.MaxSizeMB)
+			fields.Setf("max backups", "%d", view.MaxBackups)
+			fields.Setf("max age", "%d days", view.MaxAgeDays)
+			fields.Set("compress", yesNo(view.Compress))
+			fields.Set("console only", yesNo(view.ConsoleOnly))
+			fields.Set("redacted fields", yesNo(view.RedactFields))
+
+			return fields.Render(s.env.Out)
+		},
+	}
+}
+
+func newLogRedactCommand(s *session) *cobra.Command {
+	var clear bool
+
+	command := &cobra.Command{
+		Use:   "redact [field...]",
+		Short: "Show or replace the extra field names redacted from logs",
+		Long: "With no arguments, print the extra field names whose values are masked\n" +
+			"on the way to every log sink. With field names, replace that list and\n" +
+			"apply it immediately as well as saving it; pass --clear to empty it.",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if clear && len(args) > 0 {
+				return fatalf("--clear cannot be combined with field names")
+			}
+
+			service, err := s.logService(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			fields := normalizeRedactFields(service.Applied().Redact)
+			if len(args) == 0 && !clear {
+				if s.opts.asJSON {
+					return writeJSON(s.env.Out, map[string]any{"fields": fields})
+				}
+
+				if len(fields) == 0 {
+					_, err = fmt.Fprintln(s.env.Out, "No extra redact fields are configured.")
+					return err
+				}
+
+				for _, field := range fields {
+					if _, err := fmt.Fprintln(s.env.Out, field); err != nil {
+						return err
+					}
+				}
+
+				return nil
+			}
+
+			cleaned := normalizeRedactFields(args)
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			ctx := cmd.Context()
+			cfg, err := client.GetConfig(ctx)
+			if err != nil {
+				return err
+			}
+
+			updated := cfg.Clone()
+			updated.Logging.Redact = cleaned
+			if err := client.UpdateConfig(ctx, updated); err != nil {
+				return err
+			}
+
+			service.SetRedactFields(cleaned)
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{"fields": cleaned})
+			}
+
+			if len(cleaned) == 0 {
+				_, err = fmt.Fprintln(s.env.Out, "cleared extra redact fields")
+				return err
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "redact fields set to %s\n", strings.Join(cleaned, ", "))
+
+			return err
+		},
+	}
+	command.Flags().BoolVar(&clear, "clear", false, "remove every extra redact field")
+
+	return command
+}
+
+func normalizeRedactFields(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, field := range in {
+		if trimmed := strings.TrimSpace(field); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+
+	return out
 }
 
 func newLogOpenCommand(s *session) *cobra.Command {

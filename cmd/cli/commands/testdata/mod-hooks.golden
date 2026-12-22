@@ -8,16 +8,16 @@ $ dmm --config <config> --cache <cache> --storage <storage> mod hooks add better
 o added javascript script to pre_enable of betterui
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> mod hooks list betterui
-o PHASE  #  TYPE  TIMEOUT  EFFECTIVE  SCRIPT
-o pre_enable  1  javascript  default  10s  console.log(dmm.context.mod.id)
+o PHASE  #  TYPE  STATE  TIMEOUT  EFFECTIVE  SCRIPT
+o pre_enable  1  javascript  active  default  10s  console.log(dmm.context.mod.id)
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> mod hooks add betterui --phase pre_enable --content console.log('second') --timeout 5 --env TOKEN=a=b
 o added lua script to pre_enable of betterui
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> mod hooks list betterui
-o PHASE  #  TYPE  TIMEOUT  EFFECTIVE  SCRIPT
-o pre_enable  1  javascript  default  10s  console.log(dmm.context.mod.id)
-o pre_enable  2  lua  5s  10s  console.log('second')
+o PHASE  #  TYPE  STATE  TIMEOUT  EFFECTIVE  SCRIPT
+o pre_enable  1  javascript  active  default  10s  console.log(dmm.context.mod.id)
+o pre_enable  2  lua  active  5s  10s  console.log('second')
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> mod hooks list betterui --json
 o [
@@ -45,8 +45,8 @@ $ dmm --config <config> --cache <cache> --storage <storage> mod hooks remove bet
 o removed script 1 of pre_enable from betterui
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> mod hooks list betterui
-o PHASE  #  TYPE  TIMEOUT  EFFECTIVE  SCRIPT
-o pre_enable  1  lua  5s  10s  console.log('second')
+o PHASE  #  TYPE  STATE  TIMEOUT  EFFECTIVE  SCRIPT
+o pre_enable  1  lua  active  5s  10s  console.log('second')
 ! exit 0
 $ dmm --config <config> --cache <cache> --storage <storage> mod hooks remove betterui --phase pre_enable --index 9
 e error: INVALID_ARGUMENT: pre_enable of betterui has 1 script; there is no script 9

@@ -12,6 +12,7 @@ import (
 	"github.com/ChocolateNao/darktide-mod-manager/pkg/domain"
 	appErrors "github.com/ChocolateNao/darktide-mod-manager/pkg/errors"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // newModHooksCommand assembles `dmm mod hooks`. Every subcommand is a
@@ -29,9 +30,69 @@ func newModHooksCommand(s *session) *cobra.Command {
 		newHooksAddCommand(s),
 		newHooksRemoveCommand(s),
 		newHooksEditCommand(s),
+		newHooksValidateCommand(s),
+		newHooksRunCommand(s),
+		newHooksTypesCommand(s),
+		newHooksPhasesCommand(s),
 	)
 
 	return group
+}
+
+type hookScriptFlags struct {
+	hookType  string
+	content   string
+	file      string
+	timeout   int
+	workingTo string
+	envVars   []string
+	disabled  bool
+}
+
+func (f *hookScriptFlags) bind(flags *pflag.FlagSet) {
+	flags.StringVar(
+		&f.hookType,
+		"type",
+		string(domain.LangLua),
+		"script language: "+hookLanguageNames(),
+	)
+	flags.StringVar(&f.content, "content", "", "the script itself")
+	flags.StringVar(&f.file, "file", "", "read the script from this file")
+	flags.IntVar(
+		&f.timeout,
+		"timeout",
+		0,
+		"seconds this script may run for (0 uses the configured default)",
+	)
+	flags.StringVar(&f.workingTo, "workdir", "", "directory to run in, inside the mod or game folder")
+	flags.StringArrayVar(&f.envVars, "env", nil, "environment variable as NAME=VALUE (repeatable)")
+}
+
+func (f *hookScriptFlags) build() (domain.HookScript, error) {
+	lang, err := parseHookLanguage(f.hookType)
+	if err != nil {
+		return domain.HookScript{}, err
+	}
+
+	body, err := hookContent(f.content, f.file)
+	if err != nil {
+		return domain.HookScript{}, err
+	}
+
+	for _, entry := range f.envVars {
+		if err := validateEnvEntry(entry); err != nil {
+			return domain.HookScript{}, err
+		}
+	}
+
+	return domain.HookScript{
+		Language:   lang,
+		Content:    body,
+		Timeout:    f.timeout,
+		WorkingDir: strings.TrimSpace(f.workingTo),
+		Env:        f.envVars,
+		Disabled:   f.disabled,
+	}, nil
 }
 
 type hookView struct {
@@ -44,7 +105,8 @@ type hookView struct {
 	Timeout    int      `json:"timeout,omitempty"`
 	// EffectiveTimeout is what the executor would apply after the default, game
 	// and permission caps, in seconds.
-	EffectiveTimeout int `json:"effective_timeout"`
+	EffectiveTimeout int  `json:"effective_timeout"`
+	Disabled         bool `json:"disabled,omitempty"`
 }
 
 func newHooksListCommand(s *session) *cobra.Command {
@@ -76,14 +138,19 @@ func newHooksListCommand(s *session) *cobra.Command {
 				mod = nil
 			}
 
-			table := NewTable("PHASE", "#", "TYPE", "TIMEOUT", "EFFECTIVE", "SCRIPT")
+			table := NewTable("PHASE", "#", "TYPE", "STATE", "TIMEOUT", "EFFECTIVE", "SCRIPT")
 
 			views := make([]hookView, 0, hooks.Count())
 			for _, phase := range domain.HookPhases() {
 				for position, script := range hooks.For(phase) {
 					effective := client.HookTimeout(ctx, script, mod)
+					state := "active"
+					if script.Disabled {
+						state = "paused"
+					}
 
 					table.Add(string(phase), strconv.Itoa(position+1), string(script.Language),
+						state,
 						orDash(timeoutText(script.Timeout)),
 						effectiveText(effective),
 						Clip(script.Content))
@@ -96,6 +163,7 @@ func newHooksListCommand(s *session) *cobra.Command {
 						WorkingDir:       script.WorkingDir,
 						Env:              script.Env,
 						Content:          script.Content,
+						Disabled:         script.Disabled,
 					})
 				}
 			}
@@ -108,13 +176,8 @@ func newHooksListCommand(s *session) *cobra.Command {
 
 func newHooksAddCommand(s *session) *cobra.Command {
 	var (
-		phase     string
-		hookType  string
-		content   string
-		file      string
-		timeout   int
-		workingTo string
-		envVars   []string
+		phase  string
+		script hookScriptFlags
 	)
 
 	command := &cobra.Command{
@@ -131,20 +194,9 @@ func newHooksAddCommand(s *session) *cobra.Command {
 				return err
 			}
 
-			lang, err := parseHookLanguage(hookType)
+			built, err := script.build()
 			if err != nil {
 				return err
-			}
-
-			body, err := hookContent(content, file)
-			if err != nil {
-				return err
-			}
-
-			for _, entry := range envVars {
-				if err := validateEnvEntry(entry); err != nil {
-					return err
-				}
 			}
 
 			client, err := s.client(cmd.Context())
@@ -159,15 +211,8 @@ func newHooksAddCommand(s *session) *cobra.Command {
 				return err
 			}
 
-			script := domain.HookScript{
-				Language:   lang,
-				Content:    body,
-				Timeout:    timeout,
-				WorkingDir: strings.TrimSpace(workingTo),
-				Env:        envVars,
-			}
 			existing := hooks.For(parsedPhase)
-			existing = append(existing, script)
+			existing = append(existing, built)
 			hooks.Set(parsedPhase, existing)
 
 			if err := client.UpdateModHooks(cmd.Context(), modID, hooks); err != nil {
@@ -175,29 +220,15 @@ func newHooksAddCommand(s *session) *cobra.Command {
 			}
 
 			_, err = fmt.Fprintf(s.env.Out, "added %s script to %s of %s\n",
-				lang, parsedPhase, modID)
+				built.Language, parsedPhase, modID)
 
 			return err
 		},
 	}
 	flags := command.Flags()
 	flags.StringVar(&phase, "phase", "", "lifecycle phase: "+phaseNames())
-	flags.StringVar(
-		&hookType,
-		"type",
-		string(domain.LangLua),
-		"script language: "+hookLanguageNames(),
-	)
-	flags.StringVar(&content, "content", "", "the script itself")
-	flags.StringVar(&file, "file", "", "read the script from this file")
-	flags.IntVar(
-		&timeout,
-		"timeout",
-		0,
-		"seconds this script may run for (0 uses the configured default)",
-	)
-	flags.StringVar(&workingTo, "workdir", "", "directory to run in, inside the mod or game folder")
-	flags.StringArrayVar(&envVars, "env", nil, "environment variable as NAME=VALUE (repeatable)")
+	script.bind(flags)
+	flags.BoolVar(&script.disabled, "disabled", false, "save the script paused instead of active")
 
 	return command
 }
@@ -288,6 +319,154 @@ func newHooksRemoveCommand(s *session) *cobra.Command {
 	flags.BoolVar(&all, "all", false, "remove every script in the phase (the default)")
 
 	return command
+}
+
+func newHooksValidateCommand(s *session) *cobra.Command {
+	var script hookScriptFlags
+
+	command := &cobra.Command{
+		Use:   "validate <mod>",
+		Short: "Check a hook script without storing or running it",
+		Long: "Validate a script against a mod the way saving a hook does, without\n" +
+			"changing the mod's hooks. --content or --file supplies the script; the\n" +
+			"language, timeout, working directory and environment flags match\n" +
+			"`dmm mod hooks add`.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			built, err := script.build()
+			if err != nil {
+				return err
+			}
+
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			mod, err := client.GetMod(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+
+			if err := client.ValidateHookScript(cmd.Context(), built, mod); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{
+					"mod_id": args[0],
+					"valid":  true,
+				})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "hook script is valid for %s\n", args[0])
+
+			return err
+		},
+	}
+	script.bind(command.Flags())
+
+	return command
+}
+
+func newHooksRunCommand(s *session) *cobra.Command {
+	var script hookScriptFlags
+
+	command := &cobra.Command{
+		Use:   "run <mod>",
+		Short: "Run a hook script against a mod without saving it",
+		Long: "Execute a hook script by hand under the same containment rules a\n" +
+			"normal hook run uses. The script is not added to the mod's hooks.\n" +
+			"--content or --file supplies it; the remaining flags match\n" +
+			"`dmm mod hooks add`.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			built, err := script.build()
+			if err != nil {
+				return err
+			}
+
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			mod, err := client.GetMod(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+
+			if err := client.RunHookScripts(cmd.Context(), []api.HookScript{built}, mod); err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]any{
+					"mod_id":   args[0],
+					"language": string(built.Language),
+					"ran":      true,
+				})
+			}
+
+			_, err = fmt.Fprintf(s.env.Out, "ran %s script against %s\n", built.Language, args[0])
+
+			return err
+		},
+	}
+	script.bind(command.Flags())
+
+	return command
+}
+
+func newHooksTypesCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "types",
+		Short: "List hook script languages and whether this build can run them",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			types := api.HookTypes()
+			views := make([]hookTypeView, 0, len(types))
+			table := NewTable("TYPE", "RUNNABLE")
+			for _, name := range types {
+				supported := client.SupportsHookType(cmd.Context(), name)
+				views = append(views, hookTypeView{Type: name, Supported: supported})
+				table.Add(name, yesNo(supported))
+			}
+
+			return s.writeJSONOrTable(s.env.Out, views, table, "No hook script languages are registered.")
+		},
+	}
+}
+
+type hookTypeView struct {
+	Type      string `json:"type"`
+	Supported bool   `json:"supported"`
+}
+
+func newHooksPhasesCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "phases",
+		Short: "List the lifecycle phases a hook can attach to",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			phases := api.HookPhases()
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, phases)
+			}
+
+			table := NewTable("PHASE")
+			for _, phase := range phases {
+				table.Add(phase)
+			}
+
+			return table.Render(s.env.Out)
+		},
+	}
 }
 
 func newHooksEditCommand(s *session) *cobra.Command {

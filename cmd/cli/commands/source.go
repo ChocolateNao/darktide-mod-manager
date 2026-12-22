@@ -22,6 +22,9 @@ func newSourceCommand(s *session) *cobra.Command {
 	}
 	group.AddCommand(
 		newSourceListCommand(s),
+		newSourceShowCommand(s),
+		newSourceModCommand(s),
+		newSourceInspectCommand(s),
 		newSourceSearchCommand(s),
 		newSourceAuthCommand(s),
 		newSourceTestCommand(s),
@@ -103,23 +106,9 @@ func newSourceListCommand(s *session) *cobra.Command {
 			}
 
 			for _, info := range infos {
-				fields := &Fields{}
-				fields.Set("id", info.ID)
-				fields.SetOrDash("name", info.Name)
-				fields.SetOrDash("version", info.Version)
-				fields.SetOrDash("description", info.Description)
-				fields.Set("enabled", yesNo(info.Enabled))
-				fields.Set("authenticated", yesNo(info.Authenticated))
-				fields.Set("can search", yesNo(info.SupportsSearch))
-				fields.Set("can authenticate", yesNo(info.SupportsAuth))
-				fields.Set("needs a key", yesNo(info.RequiresAPIKey))
-				fields.Set("has a key", yesNo(info.HasAPIKey))
-
-				if err := fields.Render(s.env.Out); err != nil {
+				if err := s.writeSourceDetails(info); err != nil {
 					return err
 				}
-
-				fmt.Fprintln(s.env.Out)
 			}
 
 			return nil
@@ -128,6 +117,136 @@ func newSourceListCommand(s *session) *cobra.Command {
 	command.Flags().BoolVar(&withDetails, "details", false, "also print a detail block per source")
 
 	return command
+}
+
+func (s *session) writeSourceDetails(info api.ModSourceInfo) error {
+	fields := &Fields{}
+	fields.Set("id", info.ID)
+	fields.SetOrDash("name", info.Name)
+	fields.SetOrDash("version", info.Version)
+	fields.SetOrDash("description", info.Description)
+	fields.Set("enabled", yesNo(info.Enabled))
+	fields.Set("authenticated", yesNo(info.Authenticated))
+	fields.Set("can search", yesNo(info.SupportsSearch))
+	fields.Set("can authenticate", yesNo(info.SupportsAuth))
+	fields.Set("needs a key", yesNo(info.RequiresAPIKey))
+	fields.Set("has a key", yesNo(info.HasAPIKey))
+
+	if err := fields.Render(s.env.Out); err != nil {
+		return err
+	}
+
+	_, err := fmt.Fprintln(s.env.Out)
+
+	return err
+}
+
+func newSourceShowCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:     "show <source>",
+		Aliases: []string{"info"},
+		Short:   "Show one source's capabilities and credential state",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			info, err := client.SourceInfo(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, newSourceView(info))
+			}
+
+			return s.writeSourceDetails(info)
+		},
+	}
+}
+
+func newSourceModCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "mod <source> <mod>",
+		Short: "Show one mod's metadata from a source without installing it",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			mod, err := client.GetSourceMod(cmd.Context(), args[0], args[1])
+			if err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, newModView(*mod))
+			}
+
+			fields := &Fields{}
+			fields.Set("id", mod.ID)
+			fields.SetOrDash("name", mod.Name)
+			fields.SetOrDash("version", mod.Version)
+			fields.SetOrDash("author", mod.Author)
+			fields.SetOrDash("source", mod.SourceID)
+			fields.SetOrDash("description", mod.Description)
+			fields.Set("tags", joinNames(mod.Tags))
+			fields.Set("dependencies", joinNames(mod.Dependencies))
+			fields.Set("conflicts", joinNames(mod.ConflictsWith))
+			fields.SetOrDash("page", mod.SourceURL)
+			fields.SetOrDash("download", mod.DownloadURL)
+			fields.SetOrDash("update", mod.UpdateURL)
+
+			if notes := sourceDataText(mod.SourceData, "notes"); notes != "" {
+				fields.Set("notes", notes)
+			}
+
+			return fields.Render(s.env.Out)
+		},
+	}
+}
+
+func newSourceInspectCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "inspect <path>",
+		Short: "Ask the sources what mod is at a local path",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			mod, recognised, err := client.InspectDroppedPath(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+
+			result := api.DroppedPathResult{Mod: mod, Recognised: recognised}
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, result)
+			}
+
+			if !recognised || mod == nil {
+				_, err = fmt.Fprintf(s.env.Out, "No source recognised %s.\n", args[0])
+				return err
+			}
+
+			fields := &Fields{}
+			fields.Set("source", mod.SourceID)
+			fields.Set("mod", mod.ModID)
+			fields.SetOrDash("name", mod.Name)
+			fields.SetOrDash("version", mod.Version)
+			fields.SetOrDash("author", mod.Author)
+			fields.Set("path", mod.Path)
+
+			return fields.Render(s.env.Out)
+		},
+	}
 }
 
 func newSourceSearchCommand(s *session) *cobra.Command {

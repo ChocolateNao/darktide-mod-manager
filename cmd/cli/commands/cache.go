@@ -15,6 +15,7 @@ func newCacheCommand(s *session) *cobra.Command {
 	}
 	group.AddCommand(
 		newCacheInfoCommand(s),
+		newCacheRootCommand(s),
 		newCacheClearCommand(s),
 		newCachePruneCommand(s),
 	)
@@ -69,6 +70,33 @@ func newCacheInfoCommand(s *session) *cobra.Command {
 			fields.SetOrDash("newest", view.Newest)
 
 			return fields.Render(s.env.Out)
+		},
+	}
+}
+
+func newCacheRootCommand(s *session) *cobra.Command {
+	return &cobra.Command{
+		Use:   "root",
+		Short: "Print the download cache folder",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := s.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			info, err := client.GetCacheInfo(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			if s.opts.asJSON {
+				return writeJSON(s.env.Out, map[string]string{"path": info.Path})
+			}
+
+			_, err = fmt.Fprintln(s.env.Out, info.Path)
+
+			return err
 		},
 	}
 }
