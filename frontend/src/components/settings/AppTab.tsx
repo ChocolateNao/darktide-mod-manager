@@ -1,6 +1,8 @@
-import { Apple } from "lucide-react";
+import { useState } from "react";
+import { Apple, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
+import { checkForUpdates } from "@/bridge/client";
 import {
   NOTIFICATION_CATEGORIES,
   requestNotificationAuthorization,
@@ -38,6 +40,7 @@ export function AppTab() {
 
   const { data: version } = useAppVersionQuery();
   const setConfigValue = useSetConfigValue();
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
 
   const toggles = useNotificationsStore(selectToggles);
   const authorized = useNotificationsStore(selectMacAuthorized);
@@ -56,6 +59,18 @@ export function AppTab() {
     const granted = await requestNotificationAuthorization();
     setAuthorized(granted);
     if (!granted) toast.error(t("settings.notify.macDenied"));
+  };
+
+  const checkUpdates = async () => {
+    setCheckingUpdates(true);
+    try {
+      await checkForUpdates();
+      toast(t("settings.appUpdatesStarted"));
+    } catch {
+      toast.error(t("settings.appUpdatesFailed"));
+    } finally {
+      setCheckingUpdates(false);
+    }
   };
 
   return (
@@ -98,6 +113,22 @@ export function AppTab() {
             {version ?? "—"}
           </span>
         </FieldRow>
+
+        <FieldRow label={t("settings.appUpdates")} htmlFor="app-check-updates">
+          <Button
+            id="app-check-updates"
+            size="sm"
+            variant="outline"
+            disabled={checkingUpdates}
+            onClick={() => void checkUpdates()}
+          >
+            <RefreshCw
+              className={`size-4 ${checkingUpdates ? "animate-spin" : ""}`}
+            />
+            {t("settings.checkForUpdates")}
+          </Button>
+        </FieldRow>
+        <Hint>{t("settings.appUpdatesHint")}</Hint>
 
         <FieldRow label={t("settings.compact")} htmlFor="ui-compact">
           <Switch

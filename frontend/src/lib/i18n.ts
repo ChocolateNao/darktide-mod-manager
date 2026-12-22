@@ -523,6 +523,12 @@ const messages = {
   "settings.saved": "Settings saved.",
   "settings.restartRequired": "Takes effect after a restart.",
   "settings.version": "Version",
+  "settings.appUpdates": "App updates",
+  "settings.checkForUpdates": "Check for updates",
+  "settings.appUpdatesHint":
+    "Updates are checked automatically once a day. When a newer version is found, the updater window opens to download and restart.",
+  "settings.appUpdatesStarted": "Checking for updates…",
+  "settings.appUpdatesFailed": "Could not start the update check.",
   "settings.theme": "Theme",
   "settings.theme.light": "Light",
   "settings.theme.dark": "Dark",

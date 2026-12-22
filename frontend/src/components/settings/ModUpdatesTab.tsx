@@ -20,7 +20,7 @@ import { formatDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { useConfigStore } from "@/stores/config.store";
 
-/** `AutoUpdateConfig` asks sources whether a newer mod exists; the project has no self-updater, so the tab must not promise one. */
+/** `AutoUpdateConfig` asks sources whether a newer mod exists; app self-updates live in the App settings tab. */
 const updatesSchema = z.object({
   enabled: z.boolean(),
   checkIntervalHours: z.number().int().min(1).max(8760),

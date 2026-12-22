@@ -277,6 +277,7 @@ func newCommand(env Env) (*cobra.Command, *session) {
 		newShareCommand(s),
 		newActionsCommand(s),
 		newVersionCommand(s),
+		newUpdateCommand(s),
 	)
 
 	return root, s
